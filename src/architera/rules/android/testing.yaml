@@ -1,0 +1,66 @@
+# Android testing framework detection rules.
+
+frameworks:
+  - name: JUnit 4
+    patterns:
+      - '\borg\.junit\.(?:Test|Assert|runner|rules)\b'
+
+  - name: JUnit 5
+    patterns:
+      - '\borg\.junit\.jupiter\b'
+
+  - name: MockK
+    patterns:
+      - '\bio\.mockk\b'
+
+  - name: Mockito
+    patterns:
+      - '\borg\.mockito\b'
+
+  - name: Robolectric
+    patterns:
+      - '\borg\.robolectric\b'
+
+  - name: Espresso
+    category: espresso
+    patterns:
+      - '\bandroidx\.test\.espresso\b'
+
+  - name: Compose Testing
+    category: compose
+    patterns:
+      - '\bandroidx\.compose\.ui\.test\b'
+
+  - name: Turbine
+    patterns:
+      - '\bapp\.cash\.turbine\b'
+
+  - name: Coroutines Test
+    patterns:
+      - '\bkotlinx\.coroutines\.test\b'
+
+  - name: AndroidX Test
+    patterns:
+      - '\bandroidx\.test\b'
+
+  - name: Kotest
+    patterns:
+      - '\bio\.kotest\b'
+
+  - name: AssertJ
+    patterns:
+      - '\borg\.assertj\b'
+
+  - name: Truth
+    patterns:
+      - '\bcom\.google\.common\.truth\b'
+
+source_sets:
+  instrumentation_test:
+    - '^androidTest'
+    - '^androidInstrumentedTest$'
+    - '^instrumentedTest$'
+
+  unit_test:
+    - '^test'
+    - 'Test$'
