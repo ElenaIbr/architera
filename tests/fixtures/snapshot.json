@@ -1,0 +1,1748 @@
+{
+  "schema_version": "1.0",
+  "repository_name": "Messenger",
+  "scanned_at": "2026-12-13T18:38:46.538739Z",
+  "git": {
+    "branch": "master",
+    "commit_sha": "bd2e07f30bcba044056966d6ab559064ea9aeae4",
+    "is_dirty": false
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "extension": "",
+      "size_bytes": 225,
+      "language": null,
+      "line_count": null,
+      "content_hash": "703238443066325af08e3868d1e4b571a633baf68fcc93e323f0066999a97e1b"
+    },
+    {
+      "path": ".idea/.gitignore",
+      "extension": "",
+      "size_bytes": 47,
+      "language": null,
+      "line_count": null,
+      "content_hash": "a9e54fc4f08bc97d82c04bd86ff37d3af84ba9ef4ad87fcfcb438dab622e8aaa"
+    },
+    {
+      "path": ".idea/.name",
+      "extension": "",
+      "size_bytes": 12,
+      "language": null,
+      "line_count": null,
+      "content_hash": "d6904130c0d527741bbb2d2ab57dc06f8cecae128da6adda1148cbb638538df4"
+    },
+    {
+      "path": ".idea/compiler.xml",
+      "extension": ".xml",
+      "size_bytes": 170,
+      "language": "XML",
+      "line_count": 6,
+      "content_hash": "d32a6dbc9ea136f25e5f701c899e415171bdec627b8fd3243a08de951df97dac"
+    },
+    {
+      "path": ".idea/gradle.xml",
+      "extension": ".xml",
+      "size_bytes": 746,
+      "language": "XML",
+      "line_count": 20,
+      "content_hash": "91ced2bbb085b822400608ac9852e931ed37c7560d446b19167d5f6269ef333d"
+    },
+    {
+      "path": ".idea/jarRepositories.xml",
+      "extension": ".xml",
+      "size_bytes": 1267,
+      "language": "XML",
+      "line_count": 30,
+      "content_hash": "729df62a3bcb67948a520a941c81d756dd8f28d0b43fe7db39fc18e7066b1304"
+    },
+    {
+      "path": ".idea/misc.xml",
+      "extension": ".xml",
+      "size_bytes": 3164,
+      "language": "XML",
+      "line_count": 46,
+      "content_hash": "833db8fe04fab763cb40617062344a2033075308790dc07227db61ef877a39b4"
+    },
+    {
+      "path": ".idea/vcs.xml",
+      "extension": ".xml",
+      "size_bytes": 180,
+      "language": "XML",
+      "line_count": 6,
+      "content_hash": "55768f1f84fb117f1d0fc383e180b5d0aa5e5e6584c8c4a2995c15b4237f0972"
+    },
+    {
+      "path": "README.md",
+      "extension": ".md",
+      "size_bytes": 3791,
+      "language": "Markdown",
+      "line_count": 56,
+      "content_hash": "1bfdd63c1b646f881131043057432f9603e510d831bc1b50c47bc92e6dfcca20"
+    },
+    {
+      "path": "app/.gitignore",
+      "extension": "",
+      "size_bytes": 6,
+      "language": null,
+      "line_count": null,
+      "content_hash": "5c3174b74edc6f2b9e0743594b8bd3c7f31e4f4405758cc9872b3fe1de1d28b4"
+    },
+    {
+      "path": "app/build.gradle",
+      "extension": ".gradle",
+      "size_bytes": 3401,
+      "language": "Groovy",
+      "line_count": 93,
+      "content_hash": "3d4ef722b0c819f432a020396643f4c7e0790eab10189ce0307582d96a10acb5"
+    },
+    {
+      "path": "app/google-services.json",
+      "extension": ".json",
+      "size_bytes": 1772,
+      "language": "JSON",
+      "line_count": 56,
+      "content_hash": "5653b8b35bf69f622de9541bfcec9f77d3558590a2a1d3fc2baed563c93d3d4e"
+    },
+    {
+      "path": "app/proguard-rules.pro",
+      "extension": ".pro",
+      "size_bytes": 750,
+      "language": "Visual Prolog",
+      "line_count": 21,
+      "content_hash": "56fd960cf225f6ca40f982b13a5dbb0d8bc3dfde13ff76422825c6070d0a1890"
+    },
+    {
+      "path": "app/src/androidTest/java/com/example/messengerapplication/ExampleInstrumentedTest.kt",
+      "extension": ".kt",
+      "size_bytes": 691,
+      "language": "Kotlin",
+      "line_count": 24,
+      "content_hash": "ed4b5c6d8fa882ed335911f232e67dafdaac3726ea20638f54ed8a6a97b0b0c0"
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "extension": ".xml",
+      "size_bytes": 2133,
+      "language": "XML",
+      "line_count": 48,
+      "content_hash": "ba9f551bcaf74b7a40894451a7f278097e32e3afd9efebddee795b17c086ebb0"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/MainActivity.kt",
+      "extension": ".kt",
+      "size_bytes": 3100,
+      "language": "Kotlin",
+      "line_count": 88,
+      "content_hash": "917222e0c7fe2424fbbe32bb3912bc5ff093a66b4212ce691a16d9bf4e8058e0"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/MyApplication.kt",
+      "extension": ".kt",
+      "size_bytes": 1166,
+      "language": "Kotlin",
+      "line_count": 33,
+      "content_hash": "82dcc38f7dd9d55f73181fa60b672ecc2cef11d514428e5f109b2c4fcf84d7a2"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/features/chat/IChatInteractor.kt",
+      "extension": ".kt",
+      "size_bytes": 730,
+      "language": "Kotlin",
+      "line_count": 23,
+      "content_hash": "fac88cb7706ace77e7b5297fde46dc5db4486c1fa62445a2c7cac465383fb243"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/features/chat/domain/ChatInteractor.kt",
+      "extension": ".kt",
+      "size_bytes": 8448,
+      "language": "Kotlin",
+      "line_count": 182,
+      "content_hash": "743bd478d2f1b4240486538ec3b91d80d7151936b27c8b3865bb8dc9568d2630"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/features/chat/domain/entity/CommonModel.kt",
+      "extension": ".kt",
+      "size_bytes": 865,
+      "language": "Kotlin",
+      "line_count": 34,
+      "content_hash": "b0228ca81241459efa28ed1900f5d09e41384f1a26a1f1d72bb6335e2499d8fc"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/features/user/IUserInteractor.kt",
+      "extension": ".kt",
+      "size_bytes": 775,
+      "language": "Kotlin",
+      "line_count": 29,
+      "content_hash": "91099b0a7c3a70bc497bb3a299040322601ca4fd91138bd586e011cbc354883f"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/features/user/domain/UserInteractor.kt",
+      "extension": ".kt",
+      "size_bytes": 5218,
+      "language": "Kotlin",
+      "line_count": 137,
+      "content_hash": "03c3cf4be78bda81794da601a7e02b23a4da82b1d827edd61b86c6c4fd85d296"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/features/user/domain/entity/User.kt",
+      "extension": ".kt",
+      "size_bytes": 287,
+      "language": "Kotlin",
+      "line_count": 11,
+      "content_hash": "547cf609dc843e4ad065ec199b24f1575e2d4cad1122ab7bda523cd0154c3f5e"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/notifications/Constants.kt",
+      "extension": ".kt",
+      "size_bytes": 401,
+      "language": "Kotlin",
+      "line_count": 9,
+      "content_hash": "9778e29f52dd70d4e37e2adb5f10050cf7de2aaf12f40b9179891c8069e0a4cc"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/notifications/FirebaseService.kt",
+      "extension": ".kt",
+      "size_bytes": 2648,
+      "language": "Kotlin",
+      "line_count": 77,
+      "content_hash": "349f189a376926c64f84685c4e658fc8e95c3d7bb1e6de1c252ec6776f007805"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/notifications/entity/NotificationData.kt",
+      "extension": ".kt",
+      "size_bytes": 140,
+      "language": "Kotlin",
+      "line_count": 6,
+      "content_hash": "a2e1ed20c8cb48262db9712f09133d71f7a2475deabfd6c93041cffce87235bf"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/notifications/entity/PushNotification.kt",
+      "extension": ".kt",
+      "size_bytes": 144,
+      "language": "Kotlin",
+      "line_count": 6,
+      "content_hash": "35b453ecd37fd74c7302180999d5c8981a3508e27c96c47f5cb22172cfbb2f08"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/notifications/network/NotificationAPI.kt",
+      "extension": ".kt",
+      "size_bytes": 690,
+      "language": "Kotlin",
+      "line_count": 18,
+      "content_hash": "c83fe6a4662ff1d484fc43d87f3476664cda46ad4eca6ab2b36f7a6c82bed5ee"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/notifications/network/RetrofitInstance.kt",
+      "extension": ".kt",
+      "size_bytes": 585,
+      "language": "Kotlin",
+      "line_count": 21,
+      "content_hash": "8a118bc01f1701e8d1cff6cd5f183f783d9a5f8fc2a57fb2ac50a8b896d1ee28"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/BaseFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 640,
+      "language": "Kotlin",
+      "line_count": 24,
+      "content_hash": "4550487a598417af18d6bb4a9a208e71498ea45cae069830c955f2c2221c10d9"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/ContacstFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 3877,
+      "language": "Kotlin",
+      "line_count": 110,
+      "content_hash": "8b7f786ec3897f08888072798d7478d4d22285c69d2a3776252c0dc899f70bea"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/authentication/EnterCodeFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 3885,
+      "language": "Kotlin",
+      "line_count": 91,
+      "content_hash": "b23e71e24659afd7492f14971ddea34f39feb9cbe4a6c536c499cd275d42820b"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/authentication/EnterPhoneNumFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 2663,
+      "language": "Kotlin",
+      "line_count": 72,
+      "content_hash": "429555f54ddf84297fe1b4ba766b5c14727e61c00a8ab58476f02e7767158eb3"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/chatlist/ChatAdapter.kt",
+      "extension": ".kt",
+      "size_bytes": 2805,
+      "language": "Kotlin",
+      "line_count": 69,
+      "content_hash": "182bd5123f313e7495b557a4f5e71c9f9f86b9c145a65b5ed1df9e972ec66897"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/chatlist/ChatFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 5887,
+      "language": "Kotlin",
+      "line_count": 136,
+      "content_hash": "d69547280ee06ab985966863fa6c43a7b7a299e7da358041478ac8439120fe9e"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/EditUserInfoFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 2979,
+      "language": "Kotlin",
+      "line_count": 70,
+      "content_hash": "77061c0aeeaec8ac6492fc82ca29b74a2f634d6e57456b07b533d06fef747dcf"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/UserInfoFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 5267,
+      "language": "Kotlin",
+      "line_count": 138,
+      "content_hash": "f790c7aa02ad9b9579beed2325045c47d3700bb96c7e665fecc4299a84462509"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/single_chat/SingleChatAdapter.kt",
+      "extension": ".kt",
+      "size_bytes": 3024,
+      "language": "Kotlin",
+      "line_count": 76,
+      "content_hash": "08667f49bf9d662492237bd675e81ccdffb88e6988c6ab29fe0e8f9bfb6101ea"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/ui/fragments/single_chat/SingleChatFragment.kt",
+      "extension": ".kt",
+      "size_bytes": 9830,
+      "language": "Kotlin",
+      "line_count": 255,
+      "content_hash": "280d3246151259bf3bb5cef00b0d793d19ea347536686e90bde39db8e1cf5ddb"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/AppChildrenEventListener.kt",
+      "extension": ".kt",
+      "size_bytes": 933,
+      "language": "Kotlin",
+      "line_count": 29,
+      "content_hash": "c95ae1da59eff8cf19e98a829efcc90c4510c17109d8105bb806221cfeabe94a"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/AppStates.kt",
+      "extension": ".kt",
+      "size_bytes": 725,
+      "language": "Kotlin",
+      "line_count": 23,
+      "content_hash": "e4c9b05e98f8d18442425a6eb8af47e3b32113e168cf3a5bdd129c0a6239f2fb"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/AppTextWatcher.kt",
+      "extension": ".kt",
+      "size_bytes": 447,
+      "language": "Kotlin",
+      "line_count": 15,
+      "content_hash": "947a4ecc75cb21906214aae87ab5863fc88645a39a5109eadc62b8d367fd56c0"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/AppValueEventListener.kt",
+      "extension": ".kt",
+      "size_bytes": 445,
+      "language": "Kotlin",
+      "line_count": 14,
+      "content_hash": "b0de44129be26456825c3f6bdd46ecb6442c328362c9c41846aa7661dbb4e5e0"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/appConstants.kt",
+      "extension": ".kt",
+      "size_bytes": 333,
+      "language": "Kotlin",
+      "line_count": 11,
+      "content_hash": "6bacab695abf1af6dc78679a731084ea0811e260347d49cc9700bafd626c0298"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/appPermission.kt",
+      "extension": ".kt",
+      "size_bytes": 616,
+      "language": "Kotlin",
+      "line_count": 17,
+      "content_hash": "c0133745f2b6384141a379c1a5edccbffa295685aa655df504a7b1cadaa270de"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/firebaseNodes.kt",
+      "extension": ".kt",
+      "size_bytes": 1225,
+      "language": "Kotlin",
+      "line_count": 42,
+      "content_hash": "aac2e6083743ab0e7bf69dedea92197a016a63dc57c4ea4413de369940b4f005"
+    },
+    {
+      "path": "app/src/main/java/com/example/messengerapplication/utilits/funs.kt",
+      "extension": ".kt",
+      "size_bytes": 4557,
+      "language": "Kotlin",
+      "line_count": 145,
+      "content_hash": "a267277d196c1e45ff1f41e7ce86c2510bcdf7e7931a0f1deab3c91d278d34cc"
+    },
+    {
+      "path": "app/src/main/res/drawable/contact_shape.xml",
+      "extension": ".xml",
+      "size_bytes": 586,
+      "language": "XML",
+      "line_count": 20,
+      "content_hash": "563b8df0c5eadf9e8aca2a1baca449c7f72a5df4214271edbb24580ae960355c"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_arrow_left.xml",
+      "extension": ".xml",
+      "size_bytes": 599,
+      "language": "XML",
+      "line_count": 10,
+      "content_hash": "714f62cba8875a1de06ad56927fa51317293607a58eae63bbe58c46b5caf86be"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_chat.xml",
+      "extension": ".xml",
+      "size_bytes": 2131,
+      "language": "XML",
+      "line_count": 19,
+      "content_hash": "fbd0f89a37bacca6e92cd93c80f3642f7bbadc57372cf8eff2da896524bcc02f"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_contacts.xml",
+      "extension": ".xml",
+      "size_bytes": 1431,
+      "language": "XML",
+      "line_count": 10,
+      "content_hash": "66378638a4743bb8bd1151b1e615085f791801829ae914b1a27095ba6dc2bf37"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_default_user.xml",
+      "extension": ".xml",
+      "size_bytes": 8060,
+      "language": "XML",
+      "line_count": 37,
+      "content_hash": "5ad562deb95423c27243fe024c135b150c3dc6fe059c8159aedac5695c7039bf"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_done.xml",
+      "extension": ".xml",
+      "size_bytes": 1037,
+      "language": "XML",
+      "line_count": 14,
+      "content_hash": "05904c794d9ca46c5d14c28b286cc284fb885c71295e9a6b522e6742d9efed86"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_edit_setting_menu.xml",
+      "extension": ".xml",
+      "size_bytes": 446,
+      "language": "XML",
+      "line_count": 5,
+      "content_hash": "43261fdcfd493a7d31e0e29a01b935b104c023a991ee0a672b453d8b90de910d"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ellypsis_vertical.xml",
+      "extension": ".xml",
+      "size_bytes": 757,
+      "language": "XML",
+      "line_count": 8,
+      "content_hash": "475506a9109165052cb4bb927e0a51d6be172ef6cce24011d633aed7a459a144"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_envelope.xml",
+      "extension": ".xml",
+      "size_bytes": 1099,
+      "language": "XML",
+      "line_count": 18,
+      "content_hash": "3e54f1ed98fe808644b0f7181b50bbc35e4d07ca75398a298ca4d5ed6928215b"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_icon.xml",
+      "extension": ".xml",
+      "size_bytes": 2192,
+      "language": "XML",
+      "line_count": 9,
+      "content_hash": "c0dab81a2705470211a44fc471064502e02f1fbbfe82d1b38314e8c1b45ee7b8"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+      "extension": ".xml",
+      "size_bytes": 2183,
+      "language": "XML",
+      "line_count": 32,
+      "content_hash": "19fa0de4cca7325bb71c736fe9cd481cc4c81c7f611eb283d4bf59988e79b1e9"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_message.xml",
+      "extension": ".xml",
+      "size_bytes": 590,
+      "language": "XML",
+      "line_count": 8,
+      "content_hash": "b712f1627b7b88a2e9a501f11027aa3598c2ba42234e0885dc1e840b052dadcc"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_message_icon.xml",
+      "extension": ".xml",
+      "size_bytes": 1992,
+      "language": "XML",
+      "line_count": 27,
+      "content_hash": "d5b43c6a80a9dfd490f587f35cecd58b09232cef02bf7065ce9331dc355a40f6"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ok.xml",
+      "extension": ".xml",
+      "size_bytes": 425,
+      "language": "XML",
+      "line_count": 8,
+      "content_hash": "cdcba322e6c39ea94b3e4811d90b06ab866852a1927cb9130ca878451d558447"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_person.xml",
+      "extension": ".xml",
+      "size_bytes": 1429,
+      "language": "XML",
+      "line_count": 14,
+      "content_hash": "d4e0f4aea1db1ebbfcfa1062170da5e0e8ef71b4666c297bf46afe56e1752bc8"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_search.xml",
+      "extension": ".xml",
+      "size_bytes": 695,
+      "language": "XML",
+      "line_count": 10,
+      "content_hash": "8c9ba20ffbca07131ff1ef4182e8c4f726b16a756c211d42472b555bc6c4af08"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_send.xml",
+      "extension": ".xml",
+      "size_bytes": 479,
+      "language": "XML",
+      "line_count": 8,
+      "content_hash": "51a9c193041a9c97aeea70a6e0e9e2e03f38a96a5716c7951cc19f3a952e2eb5"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_sms_code.xml",
+      "extension": ".xml",
+      "size_bytes": 462,
+      "language": "XML",
+      "line_count": 5,
+      "content_hash": "996b32f8e787bba71b518e7bad533f3c0616b8888e24a79f0e119ea36e708c8a"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_user.xml",
+      "extension": ".xml",
+      "size_bytes": 1429,
+      "language": "XML",
+      "line_count": 14,
+      "content_hash": "d4e0f4aea1db1ebbfcfa1062170da5e0e8ef71b4666c297bf46afe56e1752bc8"
+    },
+    {
+      "path": "app/src/main/res/drawable/mesh_gradient.png",
+      "extension": ".png",
+      "size_bytes": 420488,
+      "language": null,
+      "line_count": null,
+      "content_hash": "0a499e46c1758f701d83cbb24443df9c77926bb873eb09eb6eb563df1b6519d7"
+    },
+    {
+      "path": "app/src/main/res/drawable/message_shape.xml",
+      "extension": ".xml",
+      "size_bytes": 237,
+      "language": "XML",
+      "line_count": 6,
+      "content_hash": "5e6dafbc4e1d1f218991b81bf52ee7864b3a8c09301f21a77f7473dd9545c3a8"
+    },
+    {
+      "path": "app/src/main/res/drawable/quartz_bg.png",
+      "extension": ".png",
+      "size_bytes": 293642,
+      "language": null,
+      "line_count": null,
+      "content_hash": "d25adbc875526702f24a009ee52b2aee23cd43449c9a1af497d5ab7c9d9e0fb3"
+    },
+    {
+      "path": "app/src/main/res/drawable/read_all_messages.xml",
+      "extension": ".xml",
+      "size_bytes": 238,
+      "language": "XML",
+      "line_count": 6,
+      "content_hash": "6c24997169e4b678b87dd464e89cdc51421701c1d16fbb63f3bd13a10b7edb40"
+    },
+    {
+      "path": "app/src/main/res/drawable/ripple_effect.xml",
+      "extension": ".xml",
+      "size_bytes": 413,
+      "language": "XML",
+      "line_count": 10,
+      "content_hash": "9d500ae317908143f2682f873a84b89a055ef8a44be82ab42fd61df4d1dbda63"
+    },
+    {
+      "path": "app/src/main/res/drawable/unread_message.xml",
+      "extension": ".xml",
+      "size_bytes": 242,
+      "language": "XML",
+      "line_count": 6,
+      "content_hash": "a38c4777d0c9e3593f068cff6ff51ec719f53ddf7860c96bcc2f0ac6a885ecbd"
+    },
+    {
+      "path": "app/src/main/res/drawable/user_status.xml",
+      "extension": ".xml",
+      "size_bytes": 240,
+      "language": "XML",
+      "line_count": 6,
+      "content_hash": "1b6b04be833c4fa45d27ad84ec93b64dd8fb4e33e856677add228f6de5dbb59b"
+    },
+    {
+      "path": "app/src/main/res/drawable-v24/ic_launcher_foreground.xml",
+      "extension": ".xml",
+      "size_bytes": 5603,
+      "language": "XML",
+      "line_count": 105,
+      "content_hash": "601bf86291b97b769a1388a2df53deee8d9b3a0c141787cbe29306a2c31c9379"
+    },
+    {
+      "path": "app/src/main/res/drawable-v24/message_shape_from_other_user.xml",
+      "extension": ".xml",
+      "size_bytes": 235,
+      "language": "XML",
+      "line_count": 6,
+      "content_hash": "cbc44c362dfc293c1720e89cc5f53fac298791bd5805e2a882fa41d2f3687292"
+    },
+    {
+      "path": "app/src/main/res/layout/activity_main.xml",
+      "extension": ".xml",
+      "size_bytes": 1384,
+      "language": "XML",
+      "line_count": 32,
+      "content_hash": "2c2981959e575b60baab1c22ed3f0667611aa00fcff928060f17c0d67732fce0"
+    },
+    {
+      "path": "app/src/main/res/layout/chatlist_item.xml",
+      "extension": ".xml",
+      "size_bytes": 4437,
+      "language": "XML",
+      "line_count": 103,
+      "content_hash": "6460ecb26c87d9db57f4d1fa3e165ce3f412b9ecd91b2a9ef8690721c0742d24"
+    },
+    {
+      "path": "app/src/main/res/layout/contact_item.xml",
+      "extension": ".xml",
+      "size_bytes": 2370,
+      "language": "XML",
+      "line_count": 54,
+      "content_hash": "6e6166dc19fcd7c87e351327e6bcdb2d1bfbb574b9f39422ac04ff93b0bc3a94"
+    },
+    {
+      "path": "app/src/main/res/layout/fragment_chat.xml",
+      "extension": ".xml",
+      "size_bytes": 2309,
+      "language": "XML",
+      "line_count": 53,
+      "content_hash": "5796eba3cce74aa516c6276ab6bae0f3e832c3b395ea7b724a46da423431b52c"
+    },
+    {
+      "path": "app/src/main/res/layout/fragment_contact.xml",
+      "extension": ".xml",
+      "size_bytes": 2484,
+      "language": "XML",
+      "line_count": 56,
+      "content_hash": "37bbc81a85f222cd26dd1cd2c844e9d66da950c408bf7bd367a4325e187c8230"
+    },
+    {
+      "path": "app/src/main/res/layout/fragment_detail_settings.xml",
+      "extension": ".xml",
+      "size_bytes": 4842,
+      "language": "XML",
+      "line_count": 115,
+      "content_hash": "c3dacb03036585022e8e2e078da93ad2f39a66da0d5648df95368487b05dec19"
+    },
+    {
+      "path": "app/src/main/res/layout/fragment_enter_code.xml",
+      "extension": ".xml",
+      "size_bytes": 3455,
+      "language": "XML",
+      "line_count": 88,
+      "content_hash": "8f22414e6936e5f8711cfd410cf963ba657bd3518b428a298f889198458b1dac"
+    },
+    {
+      "path": "app/src/main/res/layout/fragment_enter_phone_num.xml",
+      "extension": ".xml",
+      "size_bytes": 4362,
+      "language": "XML",
+      "line_count": 99,
+      "content_hash": "64550d07668aaf8f3a2f0fb233c2ead98c2ac50c042d25a60d4e910fd7ef870d"
+    },
+    {
+      "path": "app/src/main/res/layout/fragment_settings.xml",
+      "extension": ".xml",
+      "size_bytes": 8878,
+      "language": "XML",
+      "line_count": 197,
+      "content_hash": "d82a485a8519e0591d15d4952bde0afccc5c8e0c7d5934236a376124e2671ff9"
+    },
+    {
+      "path": "app/src/main/res/layout/fragment_single_chat.xml",
+      "extension": ".xml",
+      "size_bytes": 6845,
+      "language": "XML",
+      "line_count": 155,
+      "content_hash": "7ee98e5c670355ee916eb338f171ac69db7e1aed4e81dd97a3541136b7f44210"
+    },
+    {
+      "path": "app/src/main/res/layout/message_item.xml",
+      "extension": ".xml",
+      "size_bytes": 3130,
+      "language": "XML",
+      "line_count": 83,
+      "content_hash": "c185bbd25a1fabab9b79d1d7170067156b8ee2c6b5ff075355d8ae1581dd4690"
+    },
+    {
+      "path": "app/src/main/res/menu/bottom_nav_menu.xml",
+      "extension": ".xml",
+      "size_bytes": 504,
+      "language": "XML",
+      "line_count": 19,
+      "content_hash": "ba750ec3e041eb6d2702f1f9535d98a04aefcfd1ababf973c07284e36d381f12"
+    },
+    {
+      "path": "app/src/main/res/menu/settings_menu.xml",
+      "extension": ".xml",
+      "size_bytes": 390,
+      "language": "XML",
+      "line_count": 13,
+      "content_hash": "766314091336c9a93dd15f6d577dc0616327d1144670fab3cf1ff76d2fcdacb0"
+    },
+    {
+      "path": "app/src/main/res/menu/single_chat_menu.xml",
+      "extension": ".xml",
+      "size_bytes": 358,
+      "language": "XML",
+      "line_count": 11,
+      "content_hash": "daea5464a787102a8083ccffaceac553db6cc4f8da24c1697e49d3e10a503327"
+    },
+    {
+      "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "extension": ".xml",
+      "size_bytes": 250,
+      "language": "XML",
+      "line_count": 5,
+      "content_hash": "3899f7d1c1c6fbc2fff47b484169e6d8da5e902df3f7c34aaf9245b579801b24"
+    },
+    {
+      "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "extension": ".xml",
+      "size_bytes": 250,
+      "language": "XML",
+      "line_count": 5,
+      "content_hash": "3899f7d1c1c6fbc2fff47b484169e6d8da5e902df3f7c34aaf9245b579801b24"
+    },
+    {
+      "path": "app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "extension": ".png",
+      "size_bytes": 1367,
+      "language": null,
+      "line_count": null,
+      "content_hash": "d13c5f1d0b3d76a57c09454e8af3ef8154d15adf7a410a27586c105ca85a3794"
+    },
+    {
+      "path": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+      "extension": ".png",
+      "size_bytes": 3277,
+      "language": null,
+      "line_count": null,
+      "content_hash": "9cd328bddbb7777869f2628adafb9a8c6812a0eb13630c2ac34d170c5d65dfc9"
+    },
+    {
+      "path": "app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "extension": ".png",
+      "size_bytes": 952,
+      "language": null,
+      "line_count": null,
+      "content_hash": "9e09a38552eeb8208ad613a80dc458f003b3ba32b8c3849dfee6e6c37af06953"
+    },
+    {
+      "path": "app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+      "extension": ".png",
+      "size_bytes": 2024,
+      "language": null,
+      "line_count": null,
+      "content_hash": "3eef1564310e7f5bdeb60d74ba3e17dd64365769ee5d724733f7fcff22ac5cbc"
+    },
+    {
+      "path": "app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "extension": ".png",
+      "size_bytes": 1831,
+      "language": null,
+      "line_count": null,
+      "content_hash": "82bdbac3c01f5a4cd9c487e56f884c1f1913f31027b5617209523f53d2275ece"
+    },
+    {
+      "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+      "extension": ".png",
+      "size_bytes": 4675,
+      "language": null,
+      "line_count": null,
+      "content_hash": "5b47fe2dfa02d12dc4b0820dd718ba307ba5d1ac790fceba93dcb7d2d781f1af"
+    },
+    {
+      "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "extension": ".png",
+      "size_bytes": 2784,
+      "language": null,
+      "line_count": null,
+      "content_hash": "c1fe8d31ddd2f088734d13c0800406d40b2ab24b174ad5fffa1b098dd882de4a"
+    },
+    {
+      "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+      "extension": ".png",
+      "size_bytes": 7451,
+      "language": null,
+      "line_count": null,
+      "content_hash": "b75a9316d1e853453ddec5a72a84af29f3268b3f0b49ff5b12390956d646a55a"
+    },
+    {
+      "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "extension": ".png",
+      "size_bytes": 4052,
+      "language": null,
+      "line_count": null,
+      "content_hash": "1f6d735a215bd2a5be666a4cb4f7ef538a3bfa77b07c8b737a7bbc2da227d859"
+    },
+    {
+      "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+      "extension": ".png",
+      "size_bytes": 10931,
+      "language": null,
+      "line_count": null,
+      "content_hash": "4b4f68b4885fbf9e49fa6cb48b40cf8c3f2e6e4a59658953a976c581a778e9a8"
+    },
+    {
+      "path": "app/src/main/res/values/colors.xml",
+      "extension": ".xml",
+      "size_bytes": 1095,
+      "language": "XML",
+      "line_count": 31,
+      "content_hash": "d94711bdff89bf5351a0a7d764d30e16174a5c65553001c192da4b50ea65ebc2"
+    },
+    {
+      "path": "app/src/main/res/values/dimen.xml",
+      "extension": ".xml",
+      "size_bytes": 1025,
+      "language": "XML",
+      "line_count": 28,
+      "content_hash": "9dfc2dd6da4fd6aee2c1733c60e3dd74777301d6f0144c34a27b4cb71c2e4d94"
+    },
+    {
+      "path": "app/src/main/res/values/dimens.xml",
+      "extension": ".xml",
+      "size_bytes": 250,
+      "language": "XML",
+      "line_count": 7,
+      "content_hash": "cf17a4aaebf86629464985d4f8f212b7f298e312baa25eab34ebdc224e9218fd"
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "extension": ".xml",
+      "size_bytes": 1808,
+      "language": "XML",
+      "line_count": 35,
+      "content_hash": "a7e81039409c1429ae4ea78d2ae4f5f2706859004062071b6ec930f6abe7d8b6"
+    },
+    {
+      "path": "app/src/main/res/values/styles.xml",
+      "extension": ".xml",
+      "size_bytes": 4884,
+      "language": "XML",
+      "line_count": 108,
+      "content_hash": "dd567b12ca5764e29f1c1b19228dad14b088daa2c3c59d69593ba6340a38d284"
+    },
+    {
+      "path": "app/src/main/res/values/themes.xml",
+      "extension": ".xml",
+      "size_bytes": 984,
+      "language": "XML",
+      "line_count": 18,
+      "content_hash": "1a9e6bea9b47a1a0bce7ce93934b4e397db829eee655dba460315dcc12acc784"
+    },
+    {
+      "path": "app/src/main/res/values-night/styles.xml",
+      "extension": ".xml",
+      "size_bytes": 5024,
+      "language": "XML",
+      "line_count": 105,
+      "content_hash": "dd7dabdd300d5f1090ed39598aefbca8da7481b735332cb6ac4f4ce18cc338ac"
+    },
+    {
+      "path": "app/src/main/res/values-night/themes.xml",
+      "extension": ".xml",
+      "size_bytes": 830,
+      "language": "XML",
+      "line_count": 16,
+      "content_hash": "b64bcef446c53e0e30f30f8e012c8006fe18ac5759ce54e1f163634772ad0783"
+    },
+    {
+      "path": "app/src/test/java/com/example/messengerapplication/ExampleUnitTest.kt",
+      "extension": ".kt",
+      "size_bytes": 356,
+      "language": "Kotlin",
+      "line_count": 17,
+      "content_hash": "32806a27928869054fa52be8f64f2458798d267fde9e80a1a2e7022d4ca4cef6"
+    },
+    {
+      "path": "app-debug.apk",
+      "extension": ".apk",
+      "size_bytes": 10139267,
+      "language": null,
+      "line_count": null,
+      "content_hash": "0207d10c6f3ad4df02f1ef86a9d65d2c3d42169fa0014ab866637bd6fb4f0738"
+    },
+    {
+      "path": "auth_demo.gif",
+      "extension": ".gif",
+      "size_bytes": 1817363,
+      "language": null,
+      "line_count": null,
+      "content_hash": "a7811cb05b8e588046070a93a5523413c529bc78778f74d37fd0924afb2542c6"
+    },
+    {
+      "path": "build.gradle",
+      "extension": ".gradle",
+      "size_bytes": 801,
+      "language": "Groovy",
+      "line_count": 29,
+      "content_hash": "80b84d6a2141484a9b05c4109e1e87079161dc3326855fb80d19b18af178912c"
+    },
+    {
+      "path": "dataabase.jpg",
+      "extension": ".jpg",
+      "size_bytes": 32831,
+      "language": null,
+      "line_count": null,
+      "content_hash": "6bbdffa0b41c28138c1709f5a044de3b202eb065ff3d4dcb0f8063c03ddec379"
+    },
+    {
+      "path": "demo_1.gif",
+      "extension": ".gif",
+      "size_bytes": 1905055,
+      "language": null,
+      "line_count": null,
+      "content_hash": "4e4fe85030ed5d6b34a14253375bfda73bd07df9830a8daf13a32e9d29e05b90"
+    },
+    {
+      "path": "demo_2.gif",
+      "extension": ".gif",
+      "size_bytes": 4225942,
+      "language": null,
+      "line_count": null,
+      "content_hash": "d6e69a013ec05a5d1770e23fd9c6e97922aea58cfedf417af7475e8e5b7e4e66"
+    },
+    {
+      "path": "demo_3.gif",
+      "extension": ".gif",
+      "size_bytes": 3829274,
+      "language": null,
+      "line_count": null,
+      "content_hash": "e0e367093ccc8ca6c24dd8a0966e6d0df8403ef9ce7fe0247092cd1f95528d39"
+    },
+    {
+      "path": "demo_4.gif",
+      "extension": ".gif",
+      "size_bytes": 3256738,
+      "language": null,
+      "line_count": null,
+      "content_hash": "210b5a9691e4e69594c93eaa1f6c7bb50ecc99dd5ca364a88905687c6f94d804"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.jar",
+      "extension": ".jar",
+      "size_bytes": 54329,
+      "language": null,
+      "line_count": null,
+      "content_hash": "381dff8aa434499aa93bc25572b049c8c586a67faff2c02f375e4f23e17e49de"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "extension": ".properties",
+      "size_bytes": 233,
+      "language": "Properties",
+      "line_count": 6,
+      "content_hash": "6baa4991060a0ac8b93a16b68d00b437d9f026f441ffa34bdc2be550d17ecdb5"
+    },
+    {
+      "path": "gradle.properties",
+      "extension": ".properties",
+      "size_bytes": 1094,
+      "language": "Properties",
+      "line_count": 19,
+      "content_hash": "3a9eb0bdf489eb780756ba4a6d32664fe34e236489210ec2317d087b0f2eba51"
+    },
+    {
+      "path": "gradlew",
+      "extension": "",
+      "size_bytes": 5296,
+      "language": null,
+      "line_count": null,
+      "content_hash": "8c4c04dd98db1f00d49456dd162418a39312c5cb13d6865d783deb483bd1ed22"
+    },
+    {
+      "path": "gradlew.bat",
+      "extension": ".bat",
+      "size_bytes": 2176,
+      "language": "Batchfile",
+      "line_count": 84,
+      "content_hash": "2f18fc6abd50803de7b3a225038d284268904c9d13caa6cf81f99365dc876479"
+    },
+    {
+      "path": "message_getting_demo.gif",
+      "extension": ".gif",
+      "size_bytes": 1716682,
+      "language": null,
+      "line_count": null,
+      "content_hash": "4c6404bdcbba6bd44d58460b3fe28dcf7b30fc1f2febf5995a9e3fd0ab8f19e9"
+    },
+    {
+      "path": "message_senging_demo.gif",
+      "extension": ".gif",
+      "size_bytes": 1055924,
+      "language": null,
+      "line_count": null,
+      "content_hash": "696b142d56dbfd0210dafe5bb00767fb0ffaee2a9001991bd70c73fdb55602eb"
+    },
+    {
+      "path": "settings.gradle",
+      "extension": ".gradle",
+      "size_bytes": 49,
+      "language": "Groovy",
+      "line_count": 2,
+      "content_hash": "146abea09d124c06fe3ec67659b1ab1a4ca55dc790f1cbbea6ebb34b4c819fe6"
+    },
+    {
+      "path": "ui_demo.gif",
+      "extension": ".gif",
+      "size_bytes": 4144765,
+      "language": null,
+      "line_count": null,
+      "content_hash": "32a9f3b401d544d9e121ddf2961507c0f7db60d59e65eed00ae99afa6f294dec"
+    }
+  ],
+  "languages": [
+    {
+      "language": "XML",
+      "file_count": 56,
+      "line_count": 2013,
+      "size_bytes": 105038
+    },
+    {
+      "language": "Kotlin",
+      "file_count": 34,
+      "line_count": 2052,
+      "size_bytes": 76382
+    },
+    {
+      "language": "Groovy",
+      "file_count": 3,
+      "line_count": 124,
+      "size_bytes": 4251
+    },
+    {
+      "language": "Properties",
+      "file_count": 2,
+      "line_count": 25,
+      "size_bytes": 1327
+    },
+    {
+      "language": "Batchfile",
+      "file_count": 1,
+      "line_count": 84,
+      "size_bytes": 2176
+    },
+    {
+      "language": "JSON",
+      "file_count": 1,
+      "line_count": 56,
+      "size_bytes": 1772
+    },
+    {
+      "language": "Markdown",
+      "file_count": 1,
+      "line_count": 56,
+      "size_bytes": 3791
+    },
+    {
+      "language": "Visual Prolog",
+      "file_count": 1,
+      "line_count": 21,
+      "size_bytes": 750
+    }
+  ],
+  "technologies": [
+    {
+      "name": "Android",
+      "category": "platform",
+      "evidence": [
+        "app/src/main/AndroidManifest.xml"
+      ]
+    },
+    {
+      "name": "Gradle",
+      "category": "build_tool",
+      "evidence": [
+        "app/build.gradle",
+        "build.gradle",
+        "settings.gradle"
+      ]
+    }
+  ],
+  "android": {
+    "modules": [
+      {
+        "name": ":",
+        "path": ".",
+        "module_type": null,
+        "build_file": "build.gradle",
+        "manifest_file": null,
+        "plugins": [],
+        "kotlin_file_count": 0,
+        "java_file_count": 0,
+        "kotlin_line_count": 0,
+        "java_line_count": 0,
+        "evidence": [
+          "build.gradle"
+        ]
+      },
+      {
+        "name": ":app",
+        "path": "app",
+        "module_type": "android_application",
+        "build_file": "app/build.gradle",
+        "manifest_file": "app/src/main/AndroidManifest.xml",
+        "plugins": [
+          "com.android.application",
+          "com.google.gms.google-services",
+          "kotlin-android"
+        ],
+        "kotlin_file_count": 34,
+        "java_file_count": 0,
+        "kotlin_line_count": 2052,
+        "java_line_count": 0,
+        "evidence": [
+          "app/build.gradle",
+          "app/src/main/AndroidManifest.xml"
+        ]
+      }
+    ],
+    "dependencies": {
+      "module_dependencies": [],
+      "external_dependencies": [
+        {
+          "module": ":",
+          "configuration": "classpath",
+          "group": "com.android.tools.build",
+          "artifact": "gradle",
+          "version": "4.2.2",
+          "catalog_alias": null,
+          "source_file": "build.gradle"
+        },
+        {
+          "module": ":",
+          "configuration": "classpath",
+          "group": "org.jetbrains.kotlin",
+          "artifact": "kotlin-gradle-plugin",
+          "version": "$kotlin_version",
+          "catalog_alias": null,
+          "source_file": "build.gradle"
+        },
+        {
+          "module": ":",
+          "configuration": "classpath",
+          "group": "com.google.gms",
+          "artifact": "google-services",
+          "version": "4.3.10",
+          "catalog_alias": null,
+          "source_file": "build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.browser",
+          "artifact": "browser",
+          "version": "1.3.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.mikepenz",
+          "artifact": "materialdrawer",
+          "version": "7.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "de.hdodenhof",
+          "artifact": "circleimageview",
+          "version": "3.1.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.recyclerview",
+          "artifact": "recyclerview",
+          "version": "1.2.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.annotation",
+          "artifact": "annotation",
+          "version": "1.2.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.mikepenz",
+          "artifact": "materialdrawer-nav",
+          "version": "7.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "org.jetbrains.kotlin",
+          "artifact": "kotlin-stdlib",
+          "version": "$kotlin_version",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.core",
+          "artifact": "core-ktx",
+          "version": "1.6.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.appcompat",
+          "artifact": "appcompat",
+          "version": "1.3.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.android.material",
+          "artifact": "material",
+          "version": "1.4.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.constraintlayout",
+          "artifact": "constraintlayout",
+          "version": "2.1.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.legacy",
+          "artifact": "legacy-support-v4",
+          "version": "1.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-auth",
+          "version": "21.0.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-database-ktx",
+          "version": "20.0.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.lifecycle",
+          "artifact": "lifecycle-livedata-ktx",
+          "version": "2.3.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "androidx.lifecycle",
+          "artifact": "lifecycle-viewmodel-ktx",
+          "version": "2.3.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-storage-ktx",
+          "version": "20.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-storage",
+          "version": "20.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-auth-ktx",
+          "version": "21.0.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-database",
+          "version": "20.0.1",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-messaging",
+          "version": "22.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-messaging-ktx",
+          "version": "22.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "testImplementation",
+          "group": "junit",
+          "artifact": "junit",
+          "version": "4.13.2",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "androidTestImplementation",
+          "group": "androidx.test.ext",
+          "artifact": "junit",
+          "version": "1.1.3",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "androidTestImplementation",
+          "group": "androidx.test.espresso",
+          "artifact": "espresso-core",
+          "version": "3.4.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.squareup.picasso",
+          "artifact": "picasso",
+          "version": "2.71828",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.googlecode.libphonenumber",
+          "artifact": "libphonenumber",
+          "version": "7.2.2",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "api",
+          "group": "com.theartofdev.edmodo",
+          "artifact": "android-image-cropper",
+          "version": "2.8.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.firebaseui",
+          "artifact": "firebase-ui-database",
+          "version": "8.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.android.material",
+          "artifact": "material",
+          "version": "1.5.0-alpha02",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.redmadrobot",
+          "artifact": "input-mask-android",
+          "version": "6.0.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "org.jetbrains.kotlin",
+          "artifact": "kotlin-stdlib",
+          "version": "1.5.10",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "org.jetbrains.kotlinx",
+          "artifact": "kotlinx-coroutines-core",
+          "version": "1.5.2",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "org.jetbrains.kotlinx",
+          "artifact": "kotlinx-coroutines-android",
+          "version": "1.5.2",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.squareup.retrofit2",
+          "artifact": "retrofit",
+          "version": "2.9.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.squareup.retrofit2",
+          "artifact": "converter-gson",
+          "version": "2.9.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "com.google.firebase",
+          "artifact": "firebase-iid",
+          "version": "21.1.0",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        },
+        {
+          "module": ":app",
+          "configuration": "implementation",
+          "group": "pl.droidsonroids.gif",
+          "artifact": "android-gif-drawable",
+          "version": "1.2.17",
+          "catalog_alias": null,
+          "source_file": "app/build.gradle"
+        }
+      ]
+    },
+    "ui": {
+      "modules": [
+        {
+          "module": ":",
+          "xml_layout_files": [],
+          "compose_files": [],
+          "activity_files": [],
+          "fragment_files": [],
+          "custom_view_files": [],
+          "view_binding_files": [],
+          "data_binding_files": [],
+          "composable_count": 0,
+          "compose_enabled": null,
+          "view_binding_enabled": null,
+          "data_binding_enabled": null,
+          "evidence": [
+            "build.gradle"
+          ]
+        },
+        {
+          "module": ":app",
+          "xml_layout_files": [
+            "app/src/main/res/layout/activity_main.xml",
+            "app/src/main/res/layout/chatlist_item.xml",
+            "app/src/main/res/layout/contact_item.xml",
+            "app/src/main/res/layout/fragment_chat.xml",
+            "app/src/main/res/layout/fragment_contact.xml",
+            "app/src/main/res/layout/fragment_detail_settings.xml",
+            "app/src/main/res/layout/fragment_enter_code.xml",
+            "app/src/main/res/layout/fragment_enter_phone_num.xml",
+            "app/src/main/res/layout/fragment_settings.xml",
+            "app/src/main/res/layout/fragment_single_chat.xml",
+            "app/src/main/res/layout/message_item.xml"
+          ],
+          "compose_files": [],
+          "activity_files": [
+            "app/src/main/java/com/example/messengerapplication/MainActivity.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/UserInfoFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/utilits/funs.kt"
+          ],
+          "fragment_files": [
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/BaseFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/utilits/funs.kt"
+          ],
+          "custom_view_files": [
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/BaseFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/ContacstFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/chatlist/ChatAdapter.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/chatlist/ChatFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/UserInfoFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/single_chat/SingleChatAdapter.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/single_chat/SingleChatFragment.kt"
+          ],
+          "view_binding_files": [
+            "app/src/main/java/com/example/messengerapplication/MainActivity.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/BaseFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/ContacstFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/authentication/EnterCodeFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/authentication/EnterPhoneNumFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/chatlist/ChatFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/EditUserInfoFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/UserInfoFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/single_chat/SingleChatFragment.kt"
+          ],
+          "data_binding_files": [],
+          "composable_count": 0,
+          "compose_enabled": null,
+          "view_binding_enabled": true,
+          "data_binding_enabled": null,
+          "evidence": [
+            "app/build.gradle",
+            "app/src/main/java/com/example/messengerapplication/MainActivity.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/BaseFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/ContacstFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/authentication/EnterCodeFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/authentication/EnterPhoneNumFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/chatlist/ChatAdapter.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/chatlist/ChatFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/EditUserInfoFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/profile/UserInfoFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/single_chat/SingleChatAdapter.kt",
+            "app/src/main/java/com/example/messengerapplication/ui/fragments/single_chat/SingleChatFragment.kt",
+            "app/src/main/java/com/example/messengerapplication/utilits/funs.kt",
+            "app/src/main/res/layout/activity_main.xml",
+            "app/src/main/res/layout/chatlist_item.xml",
+            "app/src/main/res/layout/contact_item.xml",
+            "app/src/main/res/layout/fragment_chat.xml",
+            "app/src/main/res/layout/fragment_contact.xml",
+            "app/src/main/res/layout/fragment_detail_settings.xml",
+            "app/src/main/res/layout/fragment_enter_code.xml",
+            "app/src/main/res/layout/fragment_enter_phone_num.xml",
+            "app/src/main/res/layout/fragment_settings.xml",
+            "app/src/main/res/layout/fragment_single_chat.xml",
+            "app/src/main/res/layout/message_item.xml"
+          ]
+        }
+      ]
+    },
+    "architecture": {
+      "modules": [
+        {
+          "module": ":",
+          "view_model_files": [],
+          "repository_files": [],
+          "use_case_files": [],
+          "data_source_files": [],
+          "domain_model_files": [],
+          "mapper_files": [],
+          "dependency_injection_files": [],
+          "dependency_injection_frameworks": [],
+          "network_files": [],
+          "database_files": [],
+          "detected_layers": [],
+          "evidence": []
+        },
+        {
+          "module": ":app",
+          "view_model_files": [],
+          "repository_files": [],
+          "use_case_files": [
+            "app/src/main/java/com/example/messengerapplication/features/chat/IChatInteractor.kt",
+            "app/src/main/java/com/example/messengerapplication/features/chat/domain/ChatInteractor.kt",
+            "app/src/main/java/com/example/messengerapplication/features/user/IUserInteractor.kt",
+            "app/src/main/java/com/example/messengerapplication/features/user/domain/UserInteractor.kt"
+          ],
+          "data_source_files": [],
+          "domain_model_files": [],
+          "mapper_files": [],
+          "dependency_injection_files": [],
+          "dependency_injection_frameworks": [],
+          "network_files": [
+            "app/src/main/java/com/example/messengerapplication/notifications/network/NotificationAPI.kt",
+            "app/src/main/java/com/example/messengerapplication/notifications/network/RetrofitInstance.kt"
+          ],
+          "database_files": [],
+          "detected_layers": [
+            "domain",
+            "network",
+            "ui"
+          ],
+          "evidence": [
+            "app/src/main/java/com/example/messengerapplication/features/chat/IChatInteractor.kt",
+            "app/src/main/java/com/example/messengerapplication/features/chat/domain/ChatInteractor.kt",
+            "app/src/main/java/com/example/messengerapplication/features/user/IUserInteractor.kt",
+            "app/src/main/java/com/example/messengerapplication/features/user/domain/UserInteractor.kt",
+            "app/src/main/java/com/example/messengerapplication/notifications/network/NotificationAPI.kt",
+            "app/src/main/java/com/example/messengerapplication/notifications/network/RetrofitInstance.kt"
+          ]
+        }
+      ]
+    },
+    "testing": {
+      "modules": [
+        {
+          "module": ":",
+          "unit_test_files": [],
+          "instrumentation_test_files": [],
+          "compose_test_files": [],
+          "espresso_test_files": [],
+          "test_frameworks": [],
+          "production_file_count": 0,
+          "coverage_percentage": null,
+          "evidence": []
+        },
+        {
+          "module": ":app",
+          "unit_test_files": [
+            "app/src/test/java/com/example/messengerapplication/ExampleUnitTest.kt"
+          ],
+          "instrumentation_test_files": [
+            "app/src/androidTest/java/com/example/messengerapplication/ExampleInstrumentedTest.kt"
+          ],
+          "compose_test_files": [],
+          "espresso_test_files": [],
+          "test_frameworks": [
+            "AndroidX Test",
+            "JUnit 4"
+          ],
+          "production_file_count": 32,
+          "coverage_percentage": null,
+          "evidence": [
+            "app/src/androidTest/java/com/example/messengerapplication/ExampleInstrumentedTest.kt",
+            "app/src/test/java/com/example/messengerapplication/ExampleUnitTest.kt"
+          ]
+        }
+      ]
+    },
+    "configuration": {
+      "gradle_version": "6.7.1",
+      "agp_version": null,
+      "kotlin_version": null,
+      "uses_version_catalog": false,
+      "version_catalog_files": [],
+      "uses_build_src": false,
+      "uses_convention_plugins": null,
+      "modules": [
+        {
+          "module": ":",
+          "namespace": null,
+          "min_sdk": null,
+          "target_sdk": null,
+          "compile_sdk": null,
+          "java_version": null,
+          "jvm_target": null,
+          "build_types": [],
+          "product_flavors": [],
+          "build_features": {},
+          "evidence": [
+            "build.gradle"
+          ]
+        },
+        {
+          "module": ":app",
+          "namespace": null,
+          "min_sdk": 21,
+          "target_sdk": 30,
+          "compile_sdk": 30,
+          "java_version": "1.8",
+          "jvm_target": "1.8",
+          "build_types": [
+            "release"
+          ],
+          "product_flavors": [],
+          "build_features": {
+            "viewBinding": true
+          },
+          "evidence": [
+            "app/build.gradle"
+          ]
+        }
+      ],
+      "evidence": [
+        "app/build.gradle",
+        "build.gradle",
+        "gradle/wrapper/gradle-wrapper.properties"
+      ]
+    },
+    "warnings": []
+  },
+  "warnings": []
+}
