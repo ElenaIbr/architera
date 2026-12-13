@@ -2,6 +2,8 @@
 
 **Architecture + Iteration** · Evidence-based software modernization planning with AI.
 
+[![CI](https://github.com/ElenaIbr/architera/actions/workflows/ci.yml/badge.svg)](https://github.com/ElenaIbr/architera/actions/workflows/ci.yml)
+
 ArchItera turns a repository scan into an architecture assessment, a prioritized modernization roadmap, and engineering tickets for **one eligible initiative per run**.
 
 A list of outdated libraries rarely tells a team which change to make first. ArchItera connects proposed work to repository evidence, identifies prerequisites, and gives reviewers concrete ways to verify the change.
