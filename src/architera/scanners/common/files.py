@@ -60,6 +60,25 @@ def discover_filesystem_files(root: Path) -> list[Path]:
     return files
 
 
+def _is_sensitive(file: Path) -> bool:
+    name = file.name.lower()
+    return (
+        name
+        in {
+            ".env",
+            ".netrc",
+            ".git-credentials",
+            "local.properties",
+            "keystore.properties",
+            "id_rsa",
+            "id_ed25519",
+            "credentials.json",
+        }
+        or name.startswith(".env.")
+        or name.endswith((".key", ".pem", ".p12", ".pfx", ".jks", ".keystore"))
+    )
+
+
 def discover_files(root: Path) -> list[Path]:
     """Discover repository files using Git or filesystem traversal."""
     root = root.resolve()
@@ -76,7 +95,10 @@ def discover_files(root: Path) -> list[Path]:
         {
             file
             for file in candidates
-            if file.is_file() and not file.is_symlink() and file.resolve() == file
+            if not _is_sensitive(file)
+            and file.is_file()
+            and not file.is_symlink()
+            and file.resolve() == file
         }
     )
 

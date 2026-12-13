@@ -6,7 +6,10 @@ from pathlib import Path, PurePosixPath
 from architera.models.android.module import AndroidModule
 from architera.models.android.ui import ModuleUiMetrics, UiSnapshot
 from architera.models.file import FileInventoryEntry
+from architera.models.rules.testing import TestingRules
+from architera.rules.loader import load_rules
 from architera.scanners.android.modules import belongs_to_module
+from architera.scanners.android.testing import classify_source_set, detect_source_set
 
 COMPOSABLE_PATTERN = re.compile(r"@Composable\b")
 
@@ -89,6 +92,7 @@ def scan_ui(
     warnings: list[str],
 ) -> UiSnapshot:
     """Collect UI technology metrics across Android project modules."""
+    rules = load_rules("android/testing.yaml", TestingRules)
     snapshot = UiSnapshot()
     module_paths = {module.path for module in modules}
 
@@ -110,6 +114,10 @@ def scan_ui(
 
         for file in inventory:
             if not belongs_to_module(file.path, module.path, module_paths):
+                continue
+
+            source_set = detect_source_set(file.path, module.path)
+            if source_set and classify_source_set(source_set, rules) != "production":
                 continue
 
             if is_xml_layout(file):

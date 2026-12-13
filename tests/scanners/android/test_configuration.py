@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from architera.models.android.configuration import ConfigurationSnapshot
 from architera.models.android.module import AndroidModule
 from architera.scanners.android.configuration import (
@@ -430,3 +432,22 @@ def test_missing_module_build_file(tmp_path: Path) -> None:
 
     assert snapshot.modules == []
     assert len(warnings) == 1
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "plugins = []",
+        "versions = 3",
+        '[plugins]\nandroid = { id = 1, version = "1" }',
+        '[plugins]\nandroid = { id = "com.android.application", version.ref = [] }',
+    ],
+)
+def test_unexpected_catalog_shapes_warn_and_continue(tmp_path, content):
+    (tmp_path / "libs.versions.toml").write_text(content)
+    (tmp_path / "gradle-wrapper.properties").write_text("distributionUrl=gradle-8.12-bin.zip")
+    warnings = []
+    result = scan_configuration(tmp_path, [], scan_files(tmp_path), warnings)
+    assert result.gradle_version == "8.12"
+    assert len(warnings) == 1
+    assert "libs.versions.toml" in warnings[0]

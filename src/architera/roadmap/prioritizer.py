@@ -30,10 +30,20 @@ class InitiativePrioritizer:
 
         initiatives = [initiative for phase in roadmap.phases for initiative in phase.initiatives]
 
+        # A single active link suffices, even if other areas defer the same work.
+        actionable_ids = {
+            identifier
+            for entry in roadmap.coverage
+            if entry.decision in {"included", "requires_investigation"}
+            for identifier in entry.initiative_ids
+        }
+
         available = [
             initiative
             for initiative in initiatives
-            if initiative.id not in completed and set(initiative.dependencies).issubset(completed)
+            if initiative.id in actionable_ids
+            and initiative.id not in completed
+            and set(initiative.dependencies).issubset(completed)
         ]
 
         return sorted(

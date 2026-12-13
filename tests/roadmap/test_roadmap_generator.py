@@ -51,3 +51,16 @@ def test_invalid_result(snapshot, analysis, llm, structured_llm):
     structured_llm.invoke.return_value = None
     with pytest.raises(TypeError):
         RoadmapGenerator(llm=llm).generate(snapshot, analysis)
+
+
+@pytest.mark.parametrize("after_bad_coverage", [False, True])
+def test_invocation_error_propagates_without_using_result(
+    snapshot, analysis, roadmap, llm, structured_llm, after_bad_coverage
+):
+    responses = [roadmap.model_copy(update={"coverage": []})] if after_bad_coverage else []
+    failure = ValueError("provider configuration failed")
+    structured_llm.invoke.side_effect = [*responses, failure, roadmap]
+    with pytest.raises(ValueError) as caught:
+        RoadmapGenerator(llm=llm).generate(snapshot, analysis)
+    assert caught.value is failure
+    assert structured_llm.invoke.call_count == len(responses) + 1

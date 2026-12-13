@@ -1,5 +1,6 @@
 """LLM-based comprehensive repository architecture analysis."""
 
+from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -62,7 +63,17 @@ class ArchitectureAnalyzer:
                 HumanMessage(content=base_context + correction_context),
             ]
 
-            result = self.structured_llm.invoke(messages)
+            try:
+                result = self.structured_llm.invoke(messages)
+            except OutputParserException:
+                if attempt == self.max_corrections:
+                    raise
+                correction_context = (
+                    "\n\n<validation_feedback>The previous response could not be parsed. "
+                    "Return a complete ArchitectureAnalysis matching the required schema "
+                    "and all catalog areas.</validation_feedback>"
+                )
+                continue
 
             if not isinstance(result, ArchitectureAnalysis):
                 raise TypeError("LLM returned an invalid architecture analysis.")

@@ -1,6 +1,7 @@
 """Architecture analysis with a mocked language model."""
 
 import pytest
+from langchain_core.exceptions import OutputParserException
 
 from architera.analysis.analyzer import ArchitectureAnalyzer
 from architera.analysis.catalog import load_architecture_catalog
@@ -58,3 +59,25 @@ def test_invalid_result(snapshot, llm, structured_llm):
 def test_negative_correction_limit(llm):
     with pytest.raises(ValueError):
         ArchitectureAnalyzer(llm=llm, max_corrections=-1)
+
+
+def test_parser_failure_recovered(snapshot, analysis, llm, structured_llm):
+    structured_llm.invoke.side_effect = [OutputParserException("malformed"), analysis]
+    assert ArchitectureAnalyzer(llm=llm).analyze(snapshot) == analysis
+    assert "validation_feedback" in structured_llm.invoke.call_args.args[0][-1].content
+
+
+def test_parser_and_coverage_share_limit(snapshot, analysis, llm, structured_llm):
+    incomplete = analysis.model_copy(update={"area_assessments": []})
+    structured_llm.invoke.side_effect = [incomplete, OutputParserException("bad output"), analysis]
+    with pytest.raises(OutputParserException):
+        ArchitectureAnalyzer(llm=llm, max_corrections=1).analyze(snapshot)
+    assert structured_llm.invoke.call_count == 2
+
+
+@pytest.mark.parametrize("failure", [ValueError(), PermissionError(), TimeoutError()])
+def test_unrelated_failures_are_not_retried(snapshot, llm, structured_llm, failure):
+    structured_llm.invoke.side_effect = failure
+    with pytest.raises(type(failure)):
+        ArchitectureAnalyzer(llm=llm).analyze(snapshot)
+    structured_llm.invoke.assert_called_once()

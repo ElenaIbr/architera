@@ -9,7 +9,8 @@ from uuid import uuid4
 import typer
 
 from architera.export.exporter import ReportExporter
-from architera.repository.resolver import resolve_repository
+from architera.llm.factory import LLMConfigurationError
+from architera.repository.resolver import RepositoryURLError, resolve_repository
 from architera.scanners.repository import scan_repository
 
 app = typer.Typer(
@@ -41,7 +42,7 @@ def scan(
     ] = Path(".architera"),
 ) -> None:
     """Scan a repository and generate a structured JSON snapshot."""
-    typer.echo(f"Resolving repository: {source}")
+    typer.echo("Resolving repository...")
 
     try:
         with resolve_repository(source) as root:
@@ -116,7 +117,7 @@ def run(
     """Run the complete AI-powered modernization workflow."""
 
     typer.echo("Starting ArchItera modernization workflow.")
-    typer.echo(f"Resolving repository: {source}")
+    typer.echo("Resolving repository...")
 
     try:
         from architera.workflow.graph import ModernizationWorkflow
@@ -164,6 +165,9 @@ def run(
             output_dir=output_dir,
         )
 
+    except (LLMConfigurationError, RepositoryURLError) as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1) from None
     except Exception as error:
         typer.echo(
             f"Workflow failed: {type(error).__name__}",

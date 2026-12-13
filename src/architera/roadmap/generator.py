@@ -60,15 +60,6 @@ class RoadmapGenerator:
 
             try:
                 result = self.structured_llm.invoke(messages)
-
-                if not isinstance(result, ModernizationRoadmap):
-                    raise TypeError("LLM returned an invalid modernization roadmap.")
-
-                self._validate_coverage(
-                    analysis=analysis,
-                    roadmap=result,
-                )
-
             except OutputParserException as error:
                 if attempt == self.max_corrections:
                     raise
@@ -80,6 +71,11 @@ class RoadmapGenerator:
 
                 continue
 
+            if not isinstance(result, ModernizationRoadmap):
+                raise TypeError("LLM returned an invalid modernization roadmap.")
+
+            try:
+                self._validate_coverage(analysis=analysis, roadmap=result)
             except ValueError as error:
                 if attempt == self.max_corrections:
                     raise

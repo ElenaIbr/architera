@@ -274,3 +274,16 @@ def test_scan_ui(tmp_path: Path) -> None:
     assert "app/src/main/res/layout/activity_main.xml" in metrics.evidence
 
     assert warnings == []
+
+
+def test_ui_ignores_test_only_sources_and_layouts(tmp_path):
+    module = AndroidModule(name=":app", path="app")
+    for source_set in ("testDebug", "androidTest", "commonTest", "androidInstrumentedTest"):
+        root = tmp_path / "app/src" / source_set
+        (root / "res/layout").mkdir(parents=True)
+        (root / "res/layout/test.xml").write_text("<View/>")
+        (root / "Screen.kt").write_text("import androidx.compose.ui.test.*\n@Composable fun T() {}")
+    metrics = scan_ui(tmp_path, [module], scan_files(tmp_path), []).modules[0]
+    assert not metrics.compose_files
+    assert not metrics.xml_layout_files
+    assert metrics.composable_count == 0

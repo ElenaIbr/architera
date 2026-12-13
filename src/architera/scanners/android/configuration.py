@@ -161,15 +161,22 @@ def analyze_version_catalog(
     versions = catalog.get("versions", {})
     plugins = catalog.get("plugins", {})
 
+    if not isinstance(plugins, dict) or not isinstance(versions, dict):
+        raise ValueError("Expected tables for plugins and versions.")
+
     for plugin in plugins.values():
         if not isinstance(plugin, dict):
             continue
 
         plugin_id = plugin.get("id", "")
+        if not isinstance(plugin_id, str):
+            raise ValueError("Expected a string plugin identifier.")
         version = plugin.get("version")
 
         if isinstance(version, dict):
             reference = version.get("ref")
+            if reference is not None and not isinstance(reference, str):
+                raise ValueError("Expected a string plugin version reference.")
             version = versions.get(reference)
 
         if not isinstance(version, str):
@@ -257,7 +264,7 @@ def scan_configuration(
 
             snapshot.evidence.append(file.path)
 
-        except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+        except (OSError, ValueError) as error:
             warnings.append(f"Unable to analyze configuration file {file.path}: {error}")
 
     for module in modules:

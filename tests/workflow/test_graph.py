@@ -67,3 +67,14 @@ def test_no_actionable_initiatives(snapshot, analysis, roadmap, llm):
     state = ModernizationWorkflow(llm=llm).run(snapshot, completed_ids=completed)
     assert state["status"] == "no_actionable_initiatives"
     mocks[TicketBatch].invoke.assert_not_called()
+
+
+def test_deferred_roadmap_skips_ticket_generation(snapshot, analysis, roadmap, llm):
+    for entry in roadmap.coverage:
+        entry.decision = "deferred"
+        entry.prerequisites = ["Pending approval"]
+    mocks = configure_llm(llm, analysis, roadmap, [], [])
+    state = ModernizationWorkflow(llm=llm).run(snapshot)
+    assert state["status"] == "no_actionable_initiatives"
+    mocks[TicketBatch].invoke.assert_not_called()
+    mocks[EvaluationResult].invoke.assert_not_called()

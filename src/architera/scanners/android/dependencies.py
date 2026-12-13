@@ -10,6 +10,22 @@ from architera.models.android.dependency import (
 )
 from architera.models.android.module import AndroidModule
 
+# Preserve quoted literals (including URLs) while removing Gradle comments.
+_COMMENT_OR_STRING = re.compile(
+    r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|//[^\n]*|/\*.*?(?:\*/|\Z)""",
+    re.DOTALL,
+)
+_CONFIGURATION = re.compile(
+    r"(?i)(?:\w*(?:implementation|api|compileOnly|runtimeOnly|annotationProcessor|"
+    r"compile|runtime|classpath|kapt|ksp)|(?:kapt|ksp)\w+|platform|enforcedPlatform|"
+    r"lintChecks|lintPublish|coreLibraryDesugaring)"
+)
+
+
+def _without_comments(content: str) -> str:
+    return _COMMENT_OR_STRING.sub(lambda match: match[1] or " ", content)
+
+
 MODULE_DEPENDENCY_PATTERN = re.compile(
     r"""(?P<configuration>\w+)\s*\(?\s*project\s*\(
     \s*(?:path\s*[:=]\s*)?
@@ -46,7 +62,8 @@ def extract_module_dependencies(
             configuration=match.group("configuration"),
             source_file=module.build_file,
         )
-        for match in MODULE_DEPENDENCY_PATTERN.finditer(content)
+        for match in MODULE_DEPENDENCY_PATTERN.finditer(_without_comments(content))
+        if _CONFIGURATION.fullmatch(match["configuration"])
     ]
 
 
@@ -60,7 +77,10 @@ def extract_external_dependencies(
 
     dependencies: list[ExternalDependency] = []
 
+    content = _without_comments(content)
     for match in EXTERNAL_DEPENDENCY_PATTERN.finditer(content):
+        if not _CONFIGURATION.fullmatch(match["configuration"]):
+            continue
         dependencies.append(
             ExternalDependency(
                 module=module.name,
@@ -76,7 +96,7 @@ def extract_external_dependencies(
         configuration = match.group("configuration")
         alias = match.group("alias")
 
-        if configuration == "alias" or alias.startswith("libs.plugins."):
+        if not _CONFIGURATION.fullmatch(configuration) or alias.startswith("libs.plugins."):
             continue
 
         dependencies.append(

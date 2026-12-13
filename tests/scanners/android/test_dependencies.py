@@ -220,3 +220,26 @@ def test_missing_build_file(tmp_path: Path) -> None:
     assert snapshot.module_dependencies == []
     assert snapshot.external_dependencies == []
     assert len(warnings) == 1
+
+
+def test_skip_comments_and_unrelated_calls():
+    module = AndroidModule(name=":app", path="app", build_file="app/build.gradle")
+    content = """
+    url("https://example.org")
+    // implementation("old:lib:1")
+    /* api(project(":old"))
+       ksp(libs.old) */
+    println("debug:message")
+    println(libs.other)
+    println(project(":other"))
+    debugImplementation("real:lib:2") // api(libs.invalid)
+    api project(':core')
+    kapt(libs.compiler)
+    implementation(platform("example:bom:1"))
+    """
+    assert [d.target_module for d in extract_module_dependencies(module, content)] == [":core"]
+    assert [d.configuration for d in extract_external_dependencies(module, content)] == [
+        "debugImplementation",
+        "platform",
+        "kapt",
+    ]
