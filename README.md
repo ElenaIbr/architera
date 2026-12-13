@@ -12,8 +12,6 @@ A list of outdated libraries rarely tells a team which change to make first. Arc
 
 ## Quick Start
 
-> **PyPI publication is pending.** For now, [install from source](#install-from-source). The package commands below are for use after publication.
-
 With Python 3.12 or newer, choose one installation method. Neither requires an ArchItera source checkout.
 
 ```sh
@@ -75,7 +73,7 @@ The v0.1.0 stabilization suite passed **242 automated tests** with mocked LLM re
 
 ## Install from source
 
-For contributors and anyone trying ArchItera before publication, install Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and Git. Clone the repository, install the locked dependencies, and try a local scan.
+For contributors and anyone who prefers to run ArchItera from source, install Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and Git. Clone the repository, install the locked dependencies, and try a local scan.
 
 ```sh
 git clone https://github.com/ElenaIbr/architera.git
