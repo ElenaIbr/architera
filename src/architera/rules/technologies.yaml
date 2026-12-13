@@ -1,0 +1,113 @@
+# Repository technology detection rules.
+
+technologies:
+  - name: Android
+    category: platform
+    filenames:
+      - AndroidManifest.xml
+
+  - name: iOS
+    category: platform
+    path_patterns:
+      - "*.xcodeproj/project.pbxproj"
+
+  - name: Gradle
+    category: build_tool
+    filenames:
+      - build.gradle
+      - build.gradle.kts
+      - settings.gradle
+      - settings.gradle.kts
+
+  - name: Maven
+    category: build_tool
+    filenames:
+      - pom.xml
+
+  - name: Python
+    category: ecosystem
+    filenames:
+      - pyproject.toml
+      - requirements.txt
+      - setup.py
+
+  - name: Node.js
+    category: ecosystem
+    filenames:
+      - package.json
+
+  - name: React Native
+    category: framework
+    filenames:
+      - react-native.config.js
+
+  - name: Dart
+    category: ecosystem
+    filenames:
+      - pubspec.yaml
+
+  - name: Swift Package Manager
+    category: build_tool
+    filenames:
+      - Package.swift
+
+  - name: CocoaPods
+    category: package_manager
+    filenames:
+      - Podfile
+      - Podfile.lock
+
+  - name: Go
+    category: ecosystem
+    filenames:
+      - go.mod
+
+  - name: Rust
+    category: ecosystem
+    filenames:
+      - Cargo.toml
+
+  - name: uv
+    category: package_manager
+    filenames:
+      - uv.lock
+
+  - name: npm
+    category: package_manager
+    filenames:
+      - package-lock.json
+
+  - name: Yarn
+    category: package_manager
+    filenames:
+      - yarn.lock
+
+  - name: Docker
+    category: infrastructure
+    filenames:
+      - Dockerfile
+      - docker-compose.yml
+      - docker-compose.yaml
+      - compose.yml
+      - compose.yaml
+
+  - name: GitHub Actions
+    category: ci_cd
+    path_patterns:
+      - ".github/workflows/*.yml"
+      - ".github/workflows/*.yaml"
+
+  - name: GitLab CI
+    category: ci_cd
+    filenames:
+      - .gitlab-ci.yml
+
+  - name: Bitrise
+    category: ci_cd
+    filenames:
+      - bitrise.yml
+
+  - name: Jenkins
+    category: ci_cd
+    filenames:
+      - Jenkinsfile
