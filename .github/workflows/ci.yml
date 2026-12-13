@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Code Quality and Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Check linting
+        run: uv run --locked ruff check .
+
+      - name: Check formatting
+        run: uv run --locked ruff format --check .
+
+      - name: Run tests
+        run: uv run --locked pytest -q
+
+  package:
+    name: Package Build and Smoke Test
+    runs-on: ubuntu-latest
+    needs: quality
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Build package
+        run: uv build --no-sources
+
+      - name: Install wheel in isolated environment
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/smoke"
+          uv pip install \
+            --python "$RUNNER_TEMP/smoke/bin/python" \
+            dist/*.whl
+
+      - name: Verify installed CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/smoke/bin/architera" --help
+
+      - name: Verify package resources
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/smoke/bin/python" - <<'PY'
+          from architera.prompts.loader import load_prompt
+          from architera.analysis.catalog import load_architecture_catalog
+          from architera.workflow.graph import ModernizationWorkflow
+          from architera.scanners.repository import scan_repository
+
+          for name in [
+              "architecture",
+              "roadmap",
+              "ticket",
+              "evaluation",
+              "revision",
+          ]:
+              assert load_prompt(name)
+              print(f"OK: {name} prompt")
+
+          catalog = load_architecture_catalog()
+          assert len(catalog.areas) == 20
+          print("All package checks passed!")
+          PY
+
+      - name: Verify repository scanning
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir -p sample-project
+          printf 'print("Hello")\n' > sample-project/main.py
+          "$RUNNER_TEMP/smoke/bin/architera" scan sample-project
+          test -s .architera/sample-project-snapshot.json
