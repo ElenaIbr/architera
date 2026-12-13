@@ -1,12 +1,36 @@
 [project]
 name = "architera"
 version = "0.1.0"
-description = "An AI-powered framework for continuous software modernization and architectural evolution."
+description = "AI-powered software modernization planning, from repository evidence to engineering tickets."
 readme = "README.md"
 authors = [
-    { name = "elenaibraeva", email = "ibraeva@ujin.tech" }
+    { name = "Elena Ibraeva" }
 ]
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = [
+    "ai",
+    "llm",
+    "langchain",
+    "langgraph",
+    "software-architecture",
+    "software-modernization",
+    "technical-debt",
+    "static-analysis",
+    "android",
+    "automation",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Environment :: Console",
+]
 dependencies = [
     "langchain>=1.6.0",
     "langchain-anthropic>=1.9.1",
@@ -20,6 +44,13 @@ dependencies = [
     "pyyaml>=6.0.4",
     "typer>=0.29.3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ElenaIbr/architera"
+Repository = "https://github.com/ElenaIbr/architera"
+Documentation = "https://github.com/ElenaIbr/architera/blob/main/docs/architecture.md"
+Issues = "https://github.com/ElenaIbr/architera/issues"
+Changelog = "https://github.com/ElenaIbr/architera/blob/main/CHANGELOG.md"
 
 [project.scripts]
 architera = "architera.cli:app"
@@ -58,4 +89,3 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-
