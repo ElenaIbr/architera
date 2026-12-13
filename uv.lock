@@ -26,6 +26,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
+    { name = "pygments" },
     { name = "typer" },
 ]
 
@@ -38,6 +39,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pygments", specifier = ">=2.21.0" },
     { name = "typer", specifier = ">=0.29.3" },
 ]
 
