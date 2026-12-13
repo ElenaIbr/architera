@@ -1,4 +1,4 @@
-"""Coordinate export of modernization workflow results."""
+"""Export modernization workflow results as JSON and Markdown reports."""
 
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,7 +27,8 @@ class ReportExporter:
         state: WorkflowState,
         output_dir: Path,
     ) -> list[Path]:
-        """Export available workflow results and return generated paths."""
+        """Export available workflow results to the output directory."""
+
         output_dir.mkdir(parents=True, exist_ok=True)
 
         exported_files: list[Path] = []
@@ -35,10 +36,11 @@ class ReportExporter:
         snapshot = state["snapshot"]
         analysis = state.get("analysis")
         roadmap = state.get("roadmap")
+        initiative = state.get("selected_initiative")
         batch = state.get("ticket_batch")
         evaluation = state.get("evaluation")
-        initiative = state.get("selected_initiative")
 
+        # Repository snapshot.
         exported_files.append(
             self.json_exporter.export_model(
                 snapshot,
@@ -46,48 +48,57 @@ class ReportExporter:
             )
         )
 
+        # Architecture analysis.
         if analysis is not None:
-            exported_files.extend(
-                [
-                    self.json_exporter.export_model(
-                        analysis,
-                        output_dir / "analysis.json",
-                    ),
-                    self.markdown_exporter.export_analysis(
-                        analysis,
-                        output_dir / "analysis.md",
-                    ),
-                ]
+            exported_files.append(
+                self.json_exporter.export_model(
+                    analysis,
+                    output_dir / "analysis.json",
+                )
             )
 
+            exported_files.append(
+                self.markdown_exporter.export_analysis(
+                    analysis,
+                    output_dir / "analysis.md",
+                )
+            )
+
+        # Modernization roadmap with ticket generation status.
         if roadmap is not None:
-            exported_files.extend(
-                [
-                    self.json_exporter.export_model(
-                        roadmap,
-                        output_dir / "roadmap.json",
-                    ),
-                    self.markdown_exporter.export_roadmap(
-                        roadmap,
-                        output_dir / "roadmap.md",
-                    ),
-                ]
+            exported_files.append(
+                self.json_exporter.export_model(
+                    roadmap,
+                    output_dir / "roadmap.json",
+                )
             )
 
+            exported_files.append(
+                self.markdown_exporter.export_roadmap(
+                    roadmap=roadmap,
+                    destination=output_dir / "roadmap.md",
+                    ticket_batch=batch,
+                    evaluation=evaluation,
+                )
+            )
+
+        # Generated implementation tickets.
         if batch is not None:
-            exported_files.extend(
-                [
-                    self.json_exporter.export_model(
-                        batch,
-                        output_dir / "tickets.json",
-                    ),
-                    self.markdown_exporter.export_tickets(
-                        batch,
-                        output_dir / "tickets.md",
-                    ),
-                ]
+            exported_files.append(
+                self.json_exporter.export_model(
+                    batch,
+                    output_dir / "tickets.json",
+                )
             )
 
+            exported_files.append(
+                self.markdown_exporter.export_tickets(
+                    batch,
+                    output_dir / "tickets.md",
+                )
+            )
+
+        # Automated ticket quality evaluation.
         if evaluation is not None:
             evaluation_data = evaluation.model_dump(mode="json")
 
@@ -99,19 +110,21 @@ class ReportExporter:
                 }
             )
 
-            exported_files.extend(
-                [
-                    self.json_exporter.export_data(
-                        evaluation_data,
-                        output_dir / "evaluation.json",
-                    ),
-                    self.markdown_exporter.export_evaluation(
-                        evaluation,
-                        output_dir / "evaluation.md",
-                    ),
-                ]
+            exported_files.append(
+                self.json_exporter.export_data(
+                    evaluation_data,
+                    output_dir / "evaluation.json",
+                )
             )
 
+            exported_files.append(
+                self.markdown_exporter.export_evaluation(
+                    evaluation,
+                    output_dir / "evaluation.md",
+                )
+            )
+
+        # Run metadata.
         metadata = {
             "repository_name": snapshot.repository_name,
             "exported_at": datetime.now(UTC).isoformat(),

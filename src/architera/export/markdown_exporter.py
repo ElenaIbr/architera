@@ -127,10 +127,29 @@ class MarkdownExporter:
         self,
         roadmap: ModernizationRoadmap,
         destination: Path,
+        ticket_batch: TicketBatch | None = None,
+        evaluation: EvaluationResult | None = None,
     ) -> Path:
-        """Export a comprehensive modernization roadmap."""
+        """Export the modernization roadmap with ticket generation status."""
 
-        initiative_count = sum(len(phase.initiatives) for phase in roadmap.phases)
+        initiatives = [initiative for phase in roadmap.phases for initiative in phase.initiatives]
+        initiative_count = len(initiatives)
+        generated_initiative_id = ticket_batch.initiative_id if ticket_batch is not None else None
+
+        if ticket_batch is not None and not any(
+            initiative.id == generated_initiative_id for initiative in initiatives
+        ):
+            raise ValueError("Ticket batch initiative is not present in the roadmap.")
+
+        initiatives_with_tickets = int(ticket_batch is not None)
+        ticket_count = len(ticket_batch.tickets) if ticket_batch is not None else 0
+        generation_percentage = (
+            initiatives_with_tickets / initiative_count * 100 if initiative_count else 0.0
+        )
+
+        evaluation_status = "Not evaluated"
+        if evaluation is not None and evaluation.initiative_id == generated_initiative_id:
+            evaluation_status = "Passed" if evaluation.passed else "Failed"
 
         lines = [
             "# Modernization Roadmap",
@@ -147,6 +166,36 @@ class MarkdownExporter:
             "",
         ]
 
+        lines.extend(
+            [
+                "## Ticket Generation Progress",
+                "",
+                f"- Initiatives with tickets: {initiatives_with_tickets}/{initiative_count}",
+                f"- Generated tickets: {ticket_count}",
+                f"- Ticket generation progress: {generation_percentage:.1f}%",
+                "",
+                "This progress reflects ticket generation in the current run only, "
+                "not implementation or completion.",
+                "",
+                "| Initiative | Priority | Ticket status | Tickets | Evaluation |",
+                "| --- | --- | --- | ---: | --- |",
+            ]
+        )
+
+        for initiative in initiatives:
+            has_tickets = initiative.id == generated_initiative_id
+            status = "Generated" if has_tickets else "Not generated"
+            count = ticket_count if has_tickets else 0
+            quality = evaluation_status if has_tickets else "N/A"
+            title = " ".join(initiative.title.splitlines()).replace("|", r"\|")
+            initiative_id = " ".join(initiative.id.splitlines()).replace("|", r"\|")
+
+            lines.append(
+                f"| {initiative_id}: {title} | {initiative.priority} "
+                f"| {status} | {count} | {quality} |"
+            )
+
+        lines.append("")
         lines.extend(self._section("Objectives", roadmap.objectives))
 
         lines.extend(["## Architecture Coverage", ""])
@@ -229,6 +278,9 @@ class MarkdownExporter:
 
                 related_areas = ", ".join(initiative_areas.get(initiative.id, [])) or "None"
 
+                has_tickets = initiative.id == generated_initiative_id
+                ticket_status = "Generated" if has_tickets else "Not generated"
+
                 lines.extend(
                     [
                         f"#### {initiative.id}: {initiative.title}",
@@ -241,6 +293,32 @@ class MarkdownExporter:
                         "",
                         f"**Architecture areas:** {related_areas}",
                         "",
+                        f"**Ticket status:** {ticket_status}",
+                        "",
+                    ]
+                )
+
+                if has_tickets and ticket_batch is not None:
+                    lines.extend(
+                        [
+                            f"**Generated tickets:** {ticket_count}",
+                            "",
+                            f"**Automated evaluation:** {evaluation_status}",
+                            "",
+                            "**Ticket report:** [tickets.md](tickets.md)",
+                            "",
+                            "**Implementation tickets:**",
+                            "",
+                        ]
+                    )
+
+                    for ticket in ticket_batch.tickets:
+                        lines.append(f"- {ticket.id}: {ticket.title}")
+
+                    lines.append("")
+
+                lines.extend(
+                    [
                         initiative.description,
                         "",
                         f"**Rationale:** {initiative.rationale}",
