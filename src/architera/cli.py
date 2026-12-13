@@ -28,9 +28,7 @@ def main() -> None:
 def scan(
     source: Annotated[
         str,
-        typer.Argument(
-            help="Local repository path or remote Git URL."
-        ),
+        typer.Argument(help="Local repository path or remote Git URL."),
     ],
     output: Annotated[
         Path,
@@ -51,9 +49,7 @@ def scan(
 
         output.mkdir(parents=True, exist_ok=True)
 
-        snapshot_path = (
-            output / f"{snapshot.repository_name}-snapshot.json"
-        )
+        snapshot_path = output / f"{snapshot.repository_name}-snapshot.json"
 
         snapshot_path.write_text(
             snapshot.model_dump_json(indent=2),
@@ -74,22 +70,13 @@ def scan(
     typer.echo(f"Repository: {snapshot.repository_name}")
     typer.echo(f"Files: {len(snapshot.files)}")
 
-    technologies = ", ".join(
-        technology.name
-        for technology in snapshot.technologies
-    )
+    technologies = ", ".join(technology.name for technology in snapshot.technologies)
 
-    typer.echo(
-        f"Technologies: {technologies or 'Unknown'}"
-    )
+    typer.echo(f"Technologies: {technologies or 'Unknown'}")
 
     if snapshot.android is not None:
-        typer.echo(
-            f"Android modules: {len(snapshot.android.modules)}"
-        )
-        typer.echo(
-            f"Android warnings: {len(snapshot.android.warnings)}"
-        )
+        typer.echo(f"Android modules: {len(snapshot.android.modules)}")
+        typer.echo(f"Android warnings: {len(snapshot.android.warnings)}")
 
     typer.echo(f"Warnings: {len(snapshot.warnings)}")
     typer.echo(f"Snapshot saved: {snapshot_path.resolve()}")
@@ -99,9 +86,7 @@ def scan(
 def run(
     source: Annotated[
         str,
-        typer.Argument(
-            help="Local repository path or remote Git URL."
-        ),
+        typer.Argument(help="Local repository path or remote Git URL."),
     ],
     output: Annotated[
         Path,
@@ -135,17 +120,11 @@ def run(
         typer.echo(f"Files discovered: {len(snapshot.files)}")
         typer.echo(f"Maximum revisions: {max_revisions}")
 
-        timestamp = datetime.now(UTC).strftime(
-            "%Y%m%dT%H%M%SZ"
-        )
+        timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
         run_id = f"{timestamp}-{uuid4().hex[:8]}"
 
-        output_dir = (
-            output
-            / snapshot.repository_name
-            / run_id
-        )
+        output_dir = output / snapshot.repository_name / run_id
 
         output_dir.mkdir(parents=True, exist_ok=False)
 
@@ -198,10 +177,7 @@ def run(
     roadmap = state.get("roadmap")
 
     if roadmap is not None:
-        initiative_count = sum(
-            len(phase.initiatives)
-            for phase in roadmap.phases
-        )
+        initiative_count = sum(len(phase.initiatives) for phase in roadmap.phases)
 
         typer.echo(f"Roadmap phases: {len(roadmap.phases)}")
         typer.echo(f"Initiatives: {initiative_count}")
@@ -234,8 +210,7 @@ def run(
 
     if state["status"] == "revision_limit_reached":
         typer.echo(
-            "Automatic validation failed. "
-            "Manual review and corrections are required.",
+            "Automatic validation failed. Manual review and corrections are required.",
             err=True,
         )
         raise typer.Exit(code=2)
