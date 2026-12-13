@@ -1,66 +1,111 @@
-"""Data models and validation for modernization roadmaps."""
+"""Data models for a comprehensive modernization roadmap."""
 
 from graphlib import CycleError, TopologicalSorter
-from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from architera.models.roadmap.coverage import RoadmapCoverage
 from architera.models.roadmap.phase import RoadmapPhase
 
 
 class ModernizationRoadmap(BaseModel):
-    """Represents a validated repository modernization strategy."""
+    """Represents a comprehensive dependency-aware modernization roadmap."""
 
-    summary: str = Field(description="Overview of the proposed modernization strategy.")
+    summary: str = Field(description="High-level summary of the modernization strategy.")
 
-    objectives: list[str] = Field(description="Primary technical objectives of modernization.")
+    objectives: list[str] = Field(description="Strategic modernization objectives.")
 
-    phases: list[RoadmapPhase] = Field(description="Logical phases of repository modernization.")
+    phases: list[RoadmapPhase] = Field(
+        description="Ordered modernization phases and their initiatives."
+    )
 
-    assumptions: list[str] = Field(description="Assumptions underlying the proposed roadmap.")
+    coverage: list[RoadmapCoverage] = Field(
+        description=("Explicit decisions addressing all assessed architectural areas.")
+    )
 
-    risks: list[str] = Field(description="Potential risks associated with modernization.")
+    assumptions: list[str] = Field(description="Assumptions underlying the modernization strategy.")
+
+    risks: list[str] = Field(description="Risks associated with the modernization roadmap.")
 
     success_criteria: list[str] = Field(
-        description="Conditions for evaluating modernization success."
+        description="Measurable criteria for successful modernization."
     )
 
     @model_validator(mode="after")
-    def validate_roadmap(self) -> Self:
-        """Validate identifiers and initiative dependencies."""
+    def validate_roadmap(self) -> "ModernizationRoadmap":
+        """Validate identifiers, dependencies and architecture coverage."""
+
         phase_ids = [phase.id for phase in self.phases]
 
         if len(phase_ids) != len(set(phase_ids)):
-            raise ValueError("Duplicate phase identifiers.")
+            raise ValueError("Roadmap phase identifiers must be unique.")
 
         initiatives = [initiative for phase in self.phases for initiative in phase.initiatives]
 
         initiative_ids = [initiative.id for initiative in initiatives]
 
-        if len(initiative_ids) != len(set(initiative_ids)):
-            raise ValueError("Duplicate initiative identifiers.")
-
         known_ids = set(initiative_ids)
 
+        if len(initiative_ids) != len(known_ids):
+            raise ValueError("Roadmap initiative identifiers must be unique.")
+
+        dependency_graph: dict[str, set[str]] = {}
+
         for initiative in initiatives:
-            unknown_dependencies = set(initiative.dependencies) - known_ids
+            dependencies = set(initiative.dependencies)
+
+            if initiative.id in dependencies:
+                raise ValueError(f"Initiative {initiative.id} cannot depend on itself.")
+
+            unknown_dependencies = dependencies - known_ids
 
             if unknown_dependencies:
                 raise ValueError(
-                    f"Initiative {initiative.id} has unknown "
-                    f"dependencies: {sorted(unknown_dependencies)}"
+                    f"Initiative {initiative.id} has unknown dependencies: "
+                    f"{sorted(unknown_dependencies)}"
                 )
 
-            if initiative.id in initiative.dependencies:
-                raise ValueError(f"Initiative {initiative.id} depends on itself.")
-
-        dependency_graph = {
-            initiative.id: set(initiative.dependencies) for initiative in initiatives
-        }
+            dependency_graph[initiative.id] = dependencies
 
         try:
             tuple(TopologicalSorter(dependency_graph).static_order())
         except CycleError as error:
-            raise ValueError("Circular initiative dependencies detected.") from error
+            raise ValueError("Roadmap contains circular initiative dependencies.") from error
+
+        area_ids = [entry.area_id for entry in self.coverage]
+
+        if len(area_ids) != len(set(area_ids)):
+            raise ValueError("Roadmap coverage area identifiers must be unique.")
+
+        covered_initiative_ids: set[str] = set()
+
+        for entry in self.coverage:
+            if not entry.rationale.strip():
+                raise ValueError(f"Coverage area {entry.area_id} requires a rationale.")
+
+            referenced_ids = set(entry.initiative_ids)
+
+            unknown_ids = referenced_ids - known_ids
+
+            if unknown_ids:
+                raise ValueError(
+                    f"Coverage area {entry.area_id} references "
+                    f"unknown initiatives: {sorted(unknown_ids)}"
+                )
+
+            if entry.decision == "included" and not referenced_ids:
+                raise ValueError(
+                    f"Included area {entry.area_id} must reference at least one initiative."
+                )
+
+            covered_initiative_ids.update(referenced_ids)
+
+        uncovered_initiatives = known_ids - covered_initiative_ids
+
+        if uncovered_initiatives:
+            raise ValueError(
+                "Roadmap contains initiatives without architecture coverage: "
+                f"{sorted(uncovered_initiatives)}"
+            )
 
         return self

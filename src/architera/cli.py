@@ -16,6 +16,7 @@ app = typer.Typer(
     name="architera",
     help="AI-powered continuous software modernization.",
     no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
 )
 
 
@@ -104,15 +105,22 @@ def run(
             help="Maximum number of ticket revision attempts.",
         ),
     ] = 2,
+    debug: Annotated[
+        bool,
+        typer.Option(
+            "--debug",
+            help="Display detailed exception tracebacks.",
+        ),
+    ] = False,
 ) -> None:
     """Run the complete AI-powered modernization workflow."""
-
-    from architera.workflow.graph import ModernizationWorkflow
 
     typer.echo("Starting ArchItera modernization workflow.")
     typer.echo(f"Resolving repository: {source}")
 
     try:
+        from architera.workflow.graph import ModernizationWorkflow
+
         with resolve_repository(source) as root:
             typer.echo(f"Scanning repository: {root.name}")
             snapshot = scan_repository(root)
@@ -161,6 +169,15 @@ def run(
             f"Workflow failed: {type(error).__name__}",
             err=True,
         )
+
+        if debug:
+            raise
+
+        typer.echo(
+            "Run again with --debug to display detailed error information.",
+            err=True,
+        )
+
         raise typer.Exit(code=1) from error
 
     typer.echo("")
@@ -172,6 +189,7 @@ def run(
     analysis = state.get("analysis")
 
     if analysis is not None:
+        typer.echo(f"Architecture areas assessed: {len(analysis.area_assessments)}")
         typer.echo(f"Findings: {len(analysis.findings)}")
 
     roadmap = state.get("roadmap")
@@ -181,6 +199,7 @@ def run(
 
         typer.echo(f"Roadmap phases: {len(roadmap.phases)}")
         typer.echo(f"Initiatives: {initiative_count}")
+        typer.echo(f"Roadmap coverage areas: {len(roadmap.coverage)}")
 
     initiative = state.get("selected_initiative")
 

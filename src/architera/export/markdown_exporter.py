@@ -16,7 +16,7 @@ class MarkdownExporter:
         analysis: ArchitectureAnalysis,
         destination: Path,
     ) -> Path:
-        """Export architecture analysis."""
+        """Export a comprehensive architecture analysis."""
         lines = [
             "# Architecture Analysis",
             "",
@@ -27,6 +27,57 @@ class MarkdownExporter:
         ]
 
         lines.extend(self._section("Strengths", analysis.strengths))
+
+        lines.extend(
+            [
+                "## Architecture Area Assessments",
+                "",
+                f"Total assessed areas: {len(analysis.area_assessments)}",
+                "",
+            ]
+        )
+
+        for area in analysis.area_assessments:
+            lines.extend(
+                [
+                    f"### {area.id}: {area.name}",
+                    "",
+                    f"**Status:** {area.status}",
+                    "",
+                    "**Current State:**",
+                    "",
+                    area.current_state,
+                    "",
+                    "**Desired State:**",
+                    "",
+                    area.desired_state,
+                    "",
+                ]
+            )
+
+            lines.extend(
+                self._section(
+                    "Modernization Opportunities",
+                    area.modernization_opportunities,
+                    level=4,
+                )
+            )
+
+            lines.extend(
+                self._section(
+                    "Evidence",
+                    area.evidence,
+                    level=4,
+                )
+            )
+
+            lines.extend(
+                self._section(
+                    "Limitations",
+                    area.limitations,
+                    level=4,
+                )
+            )
 
         lines.extend(["## Architectural Findings", ""])
 
@@ -60,12 +111,14 @@ class MarkdownExporter:
             )
 
         lines.extend(self._section("Risks", analysis.risks))
+
         lines.extend(
             self._section(
                 "Modernization Areas",
                 analysis.modernization_areas,
             )
         )
+
         lines.extend(self._section("Limitations", analysis.limitations))
 
         return self._write(lines, destination)
@@ -75,7 +128,10 @@ class MarkdownExporter:
         roadmap: ModernizationRoadmap,
         destination: Path,
     ) -> Path:
-        """Export the modernization roadmap."""
+        """Export a comprehensive modernization roadmap."""
+
+        initiative_count = sum(len(phase.initiatives) for phase in roadmap.phases)
+
         lines = [
             "# Modernization Roadmap",
             "",
@@ -83,9 +139,64 @@ class MarkdownExporter:
             "",
             roadmap.summary,
             "",
+            "## Roadmap Overview",
+            "",
+            f"- Total phases: {len(roadmap.phases)}",
+            f"- Total initiatives: {initiative_count}",
+            f"- Assessed architecture areas: {len(roadmap.coverage)}",
+            "",
         ]
 
         lines.extend(self._section("Objectives", roadmap.objectives))
+
+        lines.extend(["## Architecture Coverage", ""])
+
+        decisions = (
+            "included",
+            "deferred",
+            "not_recommended",
+            "requires_investigation",
+        )
+
+        for decision in decisions:
+            count = sum(entry.decision == decision for entry in roadmap.coverage)
+
+            lines.append(f"- **{decision}:** {count}")
+
+        lines.append("")
+
+        # Build a reverse index from initiatives to architecture areas.
+        initiative_areas: dict[str, list[str]] = {}
+
+        for entry in roadmap.coverage:
+            initiative_ids = ", ".join(entry.initiative_ids) or "None"
+
+            lines.extend(
+                [
+                    f"### {entry.area_id}",
+                    "",
+                    f"**Decision:** {entry.decision}",
+                    "",
+                    f"**Related initiatives:** {initiative_ids}",
+                    "",
+                    f"**Rationale:** {entry.rationale}",
+                    "",
+                ]
+            )
+
+            lines.extend(
+                self._section(
+                    "Prerequisites",
+                    entry.prerequisites,
+                    level=4,
+                )
+            )
+
+            for initiative_id in dict.fromkeys(entry.initiative_ids):
+                initiative_areas.setdefault(
+                    initiative_id,
+                    [],
+                ).append(entry.area_id)
 
         lines.extend(["## Modernization Phases", ""])
 
@@ -116,6 +227,8 @@ class MarkdownExporter:
             for initiative in phase.initiatives:
                 dependencies = ", ".join(initiative.dependencies) or "None"
 
+                related_areas = ", ".join(initiative_areas.get(initiative.id, [])) or "None"
+
                 lines.extend(
                     [
                         f"#### {initiative.id}: {initiative.title}",
@@ -125,6 +238,8 @@ class MarkdownExporter:
                         f"**Estimated effort:** {initiative.estimated_effort}",
                         "",
                         f"**Dependencies:** {dependencies}",
+                        "",
+                        f"**Architecture areas:** {related_areas}",
                         "",
                         initiative.description,
                         "",
@@ -145,6 +260,7 @@ class MarkdownExporter:
 
         lines.extend(self._section("Assumptions", roadmap.assumptions))
         lines.extend(self._section("Risks", roadmap.risks))
+
         lines.extend(
             self._section(
                 "Success Criteria",

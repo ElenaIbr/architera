@@ -1,0 +1,62 @@
+version: "1.0"
+
+areas:
+  - id: build_infrastructure
+    name: Build Infrastructure and Tooling
+
+  - id: programming_languages
+    name: Programming Languages and Language Versions
+
+  - id: dependency_management
+    name: Dependency Management
+
+  - id: architecture
+    name: Application Architecture and Separation of Concerns
+
+  - id: modularization
+    name: Modularization and Module Dependencies
+
+  - id: dependency_injection
+    name: Dependency Injection and Lifecycle Management
+
+  - id: ui_architecture
+    name: UI Architecture and Presentation Patterns
+
+  - id: navigation_state_management
+    name: Navigation and State Management
+
+  - id: networking
+    name: Networking and API Integration
+
+  - id: data_persistence
+    name: Data Persistence, Caching, and Storage
+
+  - id: concurrency
+    name: Concurrency and Asynchronous Programming
+
+  - id: error_handling
+    name: Error Handling and Resilience
+
+  - id: testing
+    name: Testing Strategy and Test Infrastructure
+
+  - id: security
+    name: Security and Privacy
+
+  - id: performance
+    name: Performance and Resource Management
+
+  - id: ci_cd
+    name: CI/CD and Release Automation
+
+  - id: code_quality
+    name: Code Quality and Maintainability
+
+  - id: observability
+    name: Observability, Logging, and Monitoring
+
+  - id: documentation
+    name: Documentation and Developer Experience
+
+  - id: platform_compatibility
+    name: Platform Compatibility and Migration Readiness
