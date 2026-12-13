@@ -1,5 +1,6 @@
 """CLI smoke tests with a mocked workflow."""
 
+import re
 import subprocess
 from unittest.mock import Mock
 
@@ -10,18 +11,28 @@ from architera.cli import app
 runner = CliRunner()
 
 
+def unstyle(text: str) -> str:
+    return re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
+
+
 def test_help():
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    assert "scan" in result.output
-    assert "run" in result.output
+
+    output = unstyle(result.output)
+
+    assert "scan" in output
+    assert "run" in output
 
 
 def test_run_help():
     result = runner.invoke(app, ["run", "--help"])
     assert result.exit_code == 0
-    assert "--debug" in result.output
-    assert "--max-revisions" in result.output
+
+    output = unstyle(result.output)
+
+    assert "--debug" in output
+    assert "--max-revisions" in output
 
 
 def test_negative_revision_limit():
