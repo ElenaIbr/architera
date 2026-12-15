@@ -1,6 +1,6 @@
 [project]
 name = "architera"
-version = "0.2.0"
+version = "0.2.1"
 description = "AI-powered software modernization planning, from repository evidence to engineering tickets."
 readme = "README.md"
 authors = [

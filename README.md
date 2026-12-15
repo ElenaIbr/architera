@@ -12,7 +12,7 @@ A list of outdated libraries rarely tells a team which change to make first. Arc
 
 ## Quick Start
 
-This README describes **v0.2.0**. [Install from source](#install-from-source) to use the scoped workflow. Published releases may have different options.
+This README describes **v0.2.1**. [Install from source](#install-from-source) to use the scoped workflow. Published releases may have different options.
 
 ```sh
 # From the ArchItera checkout, scan a project without an API key

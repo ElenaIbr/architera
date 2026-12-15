@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Development roadmap](roadmap.md)
 
-ArchItera v0.2.0 is in development. The CLI exposes `scan` for a deterministic snapshot, `run` for scoped modernization and `resume` for checkpoint recovery. The scoped LangGraph workflow produces reviewable artifacts and never applies changes.
+The ArchItera v0.2.1 CLI exposes `scan` for a deterministic snapshot, `run` for scoped modernization and `resume` for checkpoint recovery. The scoped LangGraph workflow produces reviewable artifacts and never applies changes.
 
 ## Repository map
 

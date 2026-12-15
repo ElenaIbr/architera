@@ -2,6 +2,18 @@
 
 Notable changes to ArchItera are recorded here. Entries follow the categories in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.1] - Unreleased
+
+### Fixed
+
+- Made CLI help tests insensitive to ANSI formatting in GitHub Actions while retaining the checks for `--focus` and `--goal`.
+- Synchronized the ArchItera version in `uv.lock` with `pyproject.toml` for locked CI installs.
+
+### Changed
+
+- Updated the checkout action in the CI quality job to v5.
+- Prepared the wheel and source distribution as 0.2.1 because PyPI rejected the previously used 0.2.0 filenames.
+
 ## [0.2.0] - Unreleased
 
 ### Changed
