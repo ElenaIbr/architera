@@ -126,6 +126,22 @@ Explain why it is not applicable.
 
 Do not omit the assessment.
 
+## Android structural evidence
+
+The optional structural_summary contains sampled file locations and counts of
+syntax-derived indicators per component or file. Coverage distinguishes parsed,
+partial, limited, failed and skipped files. Missing summaries, truncated samples
+and absent indicators are not evidence of absence. Directory labels, package
+names and conventional suffixes only suggest responsibilities. UI and presentation
+can describe the same layer. A domain package does not prove isolation.
+
+Imports can be unused. Constructor parameters need not be injection, Kotlin
+calls can be factories, and candidate links do not establish type resolution,
+runtime coupling or violations. Flag ambiguous matches and alternative explanations.
+Describe plausible testing barriers or mixed responsibilities as hypotheses.
+Identify source locations for the existing scoped investigation to verify later
+if permitted. Never claim the source was inspected by you from these summaries.
+
 ## Architectural Findings
 
 Identify concrete architectural problems and technical debt.

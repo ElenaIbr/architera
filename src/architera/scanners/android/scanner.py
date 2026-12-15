@@ -27,9 +27,9 @@ def scan_android(
 
     dependencies = scan_dependencies(root, modules, warnings)
 
-    ui = scan_ui(root, modules, inventory, warnings)
+    ui = scan_ui(root, modules, inventory, warnings, include_sources=False)
 
-    architecture = scan_architecture(root, modules, inventory, warnings)
+    architecture = scan_architecture(root, modules, inventory, warnings, ui=ui)
 
     testing = scan_testing(root, modules, inventory, warnings)
 

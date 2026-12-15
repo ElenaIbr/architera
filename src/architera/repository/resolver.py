@@ -1,5 +1,6 @@
 """Resolve local paths and remote Git repositories."""
 
+import re
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -12,7 +13,7 @@ class RepositoryURLError(ValueError):
     """Invalid or potentially sensitive repository URL."""
 
 
-def _parse_source(source: str) -> ParseResult:
+def validate_source(source: str) -> ParseResult:
     try:
         parsed = urlparse(source)
         if ("://" in source or parsed.scheme in {"https", "ssh"}) and (
@@ -36,7 +37,7 @@ def _parse_source(source: str) -> ParseResult:
 def is_remote_repository(source: str) -> bool:
     """Determine whether a repository source is a supported Git URL."""
     try:
-        parsed = _parse_source(source)
+        parsed = validate_source(source)
     except RepositoryURLError:
         return False
 
@@ -45,7 +46,7 @@ def is_remote_repository(source: str) -> bool:
 
 def resolve_repository_name(source: str) -> str:
     """Extract a repository name from a remote URL."""
-    parsed = _parse_source(source)
+    parsed = validate_source(source)
     name = Path(parsed.path.rstrip("/")).name
     name = name.removesuffix(".git")
 
@@ -60,7 +61,7 @@ def clone_repository(
     destination: Path,
 ) -> None:
     """Clone a remote repository without downloading its full history."""
-    _parse_source(source)
+    validate_source(source)
     subprocess.run(
         [
             "git",
@@ -72,18 +73,19 @@ def clone_repository(
             str(destination),
         ],
         check=True,
+        capture_output=True,
         timeout=300,
     )
 
 
 @contextmanager
-def resolve_repository(source: str) -> Iterator[Path]:
+def resolve_repository(source: str, *, revision: str | None = None) -> Iterator[Path]:
     """Resolve a repository source into a temporary or existing local path.
 
     Remote repositories are cloned into a temporary directory.
     Local repositories are used directly without modification.
     """
-    parsed = _parse_source(source)
+    parsed = validate_source(source)
     if parsed.scheme not in {"https", "ssh"}:
         root = Path(source).expanduser().resolve()
 
@@ -98,6 +100,32 @@ def resolve_repository(source: str) -> Iterator[Path]:
     with TemporaryDirectory(prefix="architera-") as temp_dir:
         root = Path(temp_dir) / repository_name
 
-        clone_repository(source, root)
+        if revision is None:
+            clone_repository(source, root)
+        else:
+            restore_revision(source, root, revision)
 
         yield root
+
+
+def restore_revision(source: str, root: Path, revision: str) -> None:
+    """Fetch only the requested commit into a fresh temporary checkout."""
+    if not is_remote_repository(source) or not re.fullmatch(
+        r"[a-f0-9]{40}(?:[a-f0-9]{24})?", revision
+    ):
+        raise RepositoryURLError("Remote recovery requires the original Git revision.")
+    root.mkdir()
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=root, check=True, capture_output=True, text=True, timeout=300
+        ).stdout.strip()
+
+    try:
+        git("init", "--quiet")
+        git("fetch", "--depth=1", "--no-tags", "--", source, revision)
+        git("checkout", "--detach", "--quiet", revision)
+        if git("rev-parse", "HEAD") != revision:
+            raise RepositoryURLError("Restored Git revision does not match.")
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RepositoryURLError("Cannot retrieve the original Git revision.") from error

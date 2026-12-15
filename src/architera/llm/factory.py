@@ -1,10 +1,16 @@
-"""Factory for configurable language model clients."""
+"""Explicit provider configuration and synchronous model initialization."""
 
 from langchain.chat_models import init_chat_model
-from langchain_core.language_models.chat_models import BaseChatModel
 from pydantic import SecretStr, ValidationError
 
 from architera.llm.config import LLMSettings
+from architera.llm.resilience import RetryingModel
+
+PROVIDER_KEYS = {
+    "google_genai": "google_api_key",
+    "openai": "openai_api_key",
+    "anthropic": "anthropic_api_key",
+}
 
 
 class LLMConfigurationError(ValueError):
@@ -12,56 +18,45 @@ class LLMConfigurationError(ValueError):
 
 
 def resolve_api_key(settings: LLMSettings) -> SecretStr:
-    """Resolve the API key for the configured model provider."""
-    credentials = {
-        "google_genai": settings.google_api_key,
-        "openai": settings.openai_api_key,
-        "anthropic": settings.anthropic_api_key,
-    }
-
-    provider = settings.llm_provider
-
-    if provider not in credentials:
-        raise LLMConfigurationError(
-            "Set LLM_PROVIDER to google_genai, openai or anthropic and choose a matching LLM_MODEL."
-        )
-
-    api_key = credentials[provider]
-
-    if api_key is None or not api_key.get_secret_value().strip():
-        key_name = "GOOGLE_API_KEY" if provider == "google_genai" else f"{provider.upper()}_API_KEY"
-        raise LLMConfigurationError(f"Set {key_name} for provider {provider}.")
-
-    return api_key
+    field = PROVIDER_KEYS.get(settings.llm_provider)
+    if not field:
+        raise LLMConfigurationError("Set LLM_PROVIDER to one of " + ", ".join(PROVIDER_KEYS) + ".")
+    key = getattr(settings, field)
+    if key is None or not key.get_secret_value().strip():
+        raise LLMConfigurationError(f"Set {field.upper()} for provider {settings.llm_provider}.")
+    return key
 
 
-def create_llm(
-    settings: LLMSettings | None = None,
-) -> BaseChatModel:
-    """Create a language model client using runtime configuration."""
-    if settings is None:
-        try:
-            settings = LLMSettings()
-        except ValidationError as error:
-            fields = ", ".join(sorted({str(item["loc"][0]).upper() for item in error.errors()}))
-            raise LLMConfigurationError(f"Check the configured values for {fields}.") from None
-
-    api_key = resolve_api_key(settings)
-
-    if not settings.llm_model.strip():
-        raise LLMConfigurationError("Set LLM_MODEL to a nonempty model identifier.")
-
+def load_settings() -> LLMSettings:
+    """Validate without creating a provider or contacting a repository."""
     try:
-        return init_chat_model(
+        settings = LLMSettings()
+    except ValidationError as error:
+        fields = ", ".join(sorted({str(item["loc"][0]).upper() for item in error.errors()}))
+        raise LLMConfigurationError(
+            f"Missing or invalid LLM configuration ({fields}). "
+            "Set LLM_PROVIDER and LLM_MODEL in the environment or .env. "
+            "Supported providers: " + ", ".join(PROVIDER_KEYS) + "."
+        ) from None
+    resolve_api_key(settings)
+    return settings
+
+
+def create_llm(settings: LLMSettings | None = None) -> RetryingModel:
+    settings = settings or load_settings()
+    key = resolve_api_key(settings)
+    try:
+        client = init_chat_model(
             model=settings.llm_model,
             model_provider=settings.llm_provider,
-            api_key=api_key.get_secret_value(),
+            api_key=key.get_secret_value(),
             temperature=settings.llm_temperature,
             timeout=settings.llm_timeout,
-            max_retries=settings.llm_max_retries,
+            # Google counts attempts. OpenAI and Anthropic count additional retries.
+            max_retries=1 if settings.llm_provider == "google_genai" else 0,
         )
-    except ValueError:
-        # Provider validation errors can include the supplied credentials.
+    except Exception:
         raise LLMConfigurationError(
             "Check LLM_PROVIDER, LLM_MODEL and the configured provider credentials."
         ) from None
+    return RetryingModel(client, settings.llm_max_retries)

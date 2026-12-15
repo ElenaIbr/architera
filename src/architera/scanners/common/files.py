@@ -95,7 +95,8 @@ def discover_files(root: Path) -> list[Path]:
         {
             file
             for file in candidates
-            if not _is_sensitive(file)
+            if ".architera" not in file.relative_to(root).parts
+            and not _is_sensitive(file)
             and file.is_file()
             and not file.is_symlink()
             and file.resolve() == file
@@ -144,12 +145,16 @@ def analyze_file(file: Path, root: Path) -> FileInventoryEntry:
 def scan_files(
     root: Path,
     warnings: list[str] | None = None,
+    *,
+    exclude_directory: Path | None = None,
 ) -> list[FileInventoryEntry]:
     """Build a file inventory while skipping unreadable files."""
     root = root.resolve()
     inventory: list[FileInventoryEntry] = []
 
     for file in discover_files(root):
+        if exclude_directory and file.is_relative_to(exclude_directory):
+            continue
         try:
             inventory.append(analyze_file(file, root))
         except OSError as error:

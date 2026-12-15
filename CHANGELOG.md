@@ -2,6 +2,16 @@
 
 Notable changes to ArchItera are recorded here. Entries follow the categories in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - Unreleased
+
+### Changed
+
+- The scoped workflow is the only modernization workflow. Use `architera run` with optional `--focus` and `--goal`. Source investigation requires `--allow-source-access`.
+
+### Removed
+
+- The hidden `run-legacy` command and the single-initiative workflow, including its Python entry points, ticket and evaluation schemas, prompts, and report formats.
+
 ## [0.1.0] - Unreleased
 
 Initial MVP prepared for public release.

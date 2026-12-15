@@ -3,6 +3,8 @@
 import re
 from pathlib import Path, PurePosixPath
 
+from architera.codebase.access import read_local_text
+from architera.codebase.policy import AccessPolicy, CodebaseAccessError
 from architera.models.android.module import AndroidModule
 from architera.models.android.ui import ModuleUiMetrics, UiSnapshot
 from architera.models.file import FileInventoryEntry
@@ -90,6 +92,8 @@ def scan_ui(
     modules: list[AndroidModule],
     inventory: list[FileInventoryEntry],
     warnings: list[str],
+    *,
+    include_sources: bool = True,
 ) -> UiSnapshot:
     """Collect UI technology metrics across Android project modules."""
     rules = load_rules("android/testing.yaml", TestingRules)
@@ -124,28 +128,33 @@ def scan_ui(
                 metrics.xml_layout_files.append(file.path)
                 continue
 
-            if file.extension not in {".kt", ".java"}:
+            if not include_sources or file.extension not in {".kt", ".java"}:
                 continue
 
             try:
-                content = (root / file.path).read_text(encoding="utf-8")
+                content = read_local_text(root, file.path, AccessPolicy())
 
                 analyze_source_file(content, file, metrics)
 
-            except (OSError, UnicodeError) as error:
-                warnings.append(f"Unable to analyze UI file {file.path}: {error}")
+            except CodebaseAccessError:
+                warnings.append("Unable to safely read a UI source file.")
 
-        metrics.evidence = sorted(
-            set(metrics.evidence)
-            | set(metrics.xml_layout_files)
-            | set(metrics.compose_files)
-            | set(metrics.activity_files)
-            | set(metrics.fragment_files)
-            | set(metrics.custom_view_files)
-            | set(metrics.view_binding_files)
-            | set(metrics.data_binding_files)
-        )
-
+        if include_sources:
+            finalize_ui(metrics)
         snapshot.modules.append(metrics)
 
     return snapshot
+
+
+def finalize_ui(metrics: ModuleUiMetrics) -> None:
+    """Combine build, layout, and production source evidence."""
+    metrics.evidence = sorted(
+        set(metrics.evidence)
+        | set(metrics.xml_layout_files)
+        | set(metrics.compose_files)
+        | set(metrics.activity_files)
+        | set(metrics.fragment_files)
+        | set(metrics.custom_view_files)
+        | set(metrics.view_binding_files)
+        | set(metrics.data_binding_files)
+    )

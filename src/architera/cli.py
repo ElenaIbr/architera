@@ -1,21 +1,37 @@
 """Command-line interface for ArchItera."""
 
+import logging
+import os
+import shlex
 import subprocess
-from datetime import UTC, datetime
+import sys
+from contextlib import contextmanager
+from functools import wraps
 from pathlib import Path
 from typing import Annotated
-from uuid import uuid4
 
 import typer
+from rich.console import Console
+from rich.text import Text
 
-from architera.export.exporter import ReportExporter
-from architera.llm.factory import LLMConfigurationError
-from architera.repository.resolver import RepositoryURLError, resolve_repository
+from architera.export.scoped_exporter import ScopedReportExporter
+from architera.llm.factory import LLMConfigurationError, create_llm, load_settings
+from architera.models.planning.request import ModernizationRequest
+from architera.repository.resolver import RepositoryURLError, resolve_repository, validate_source
 from architera.scanners.repository import scan_repository
+from architera.workflow.checkpoint import RecoveryError, check_path, locked_directory
+from architera.workflow.progress import STAGES, RichProgressHandler, stage
+from architera.workflow.recovery import RunFailure, RunMetadata, execute, load_run
 
+# Configure the main command-line application.
 app = typer.Typer(
     name="architera",
-    help="AI-powered continuous software modernization.",
+    help=(
+        "AI-powered continuous software modernization framework. "
+        "Analyze existing codebases, identify architectural problems, "
+        "build incremental modernization roadmaps, and generate "
+        "evidence-grounded engineering tickets for human review."
+    ),
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -23,10 +39,57 @@ app = typer.Typer(
 
 @app.callback()
 def main() -> None:
-    """Analyze and continuously modernize software repositories."""
+    """Entry point for the ArchItera command-line application."""
+
+
+def _progress_handler(command: str) -> logging.Handler:
+    subtitle = "Repository scan" if command == "scan" else "Scoped modernization"
+    if (
+        sys.stdout.isatty()
+        and sys.stderr.isatty()
+        and "NO_COLOR" not in os.environ
+        and "CI" not in os.environ
+        and os.environ.get("TERM") not in {"dumb", "unknown"}
+    ):
+        console = Console(stderr=True, markup=False, highlight=False)
+        if console.is_interactive:
+            console.rule(
+                Text.assemble(("ArchItera", "bold cyan"), ("  /  " + subtitle, "dim")),
+                align="left",
+                style="dim cyan",
+            )
+            return RichProgressHandler(console)
+    typer.echo(f"ArchItera | {subtitle}", err=True)
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    return handler
+
+
+def _with_progress(command):
+    """Keep stderr logging local to this CLI invocation."""
+
+    @wraps(command)
+    def wrapped(*args, **kwargs):
+        logger = logging.getLogger("architera.workflow.progress")
+        level, propagate = logger.level, logger.propagate
+        handler = _progress_handler(command.__name__)
+        logger.setLevel(logging.DEBUG if kwargs.get("debug") else logging.INFO)
+        logger.propagate = False
+        logger.addHandler(handler)
+        try:
+            logger.debug("event=progress_enabled")
+            return command(*args, **kwargs)
+        finally:
+            logger.removeHandler(handler)
+            handler.close()
+            logger.setLevel(level)
+            logger.propagate = propagate
+
+    return wrapped
 
 
 @app.command()
+@_with_progress
 def scan(
     source: Annotated[
         str,
@@ -47,7 +110,9 @@ def scan(
     try:
         with resolve_repository(source) as root:
             typer.echo(f"Scanning repository: {root.name}")
-            snapshot = scan_repository(root)
+            with stage("scan_repository") as metrics:
+                snapshot = scan_repository(root)
+                metrics["files"] = len(snapshot.files)
 
         output.mkdir(parents=True, exist_ok=True)
 
@@ -85,10 +150,13 @@ def scan(
 
 
 @app.command()
+@_with_progress
 def run(
     source: Annotated[
         str,
-        typer.Argument(help="Local repository path or remote Git URL."),
+        typer.Argument(
+            help="Local repository path or remote Git URL.",
+        ),
     ],
     output: Annotated[
         Path,
@@ -98,102 +166,216 @@ def run(
             help="Directory for modernization reports.",
         ),
     ] = Path(".architera"),
+    focus: Annotated[
+        str | None,
+        typer.Option(
+            "--focus",
+            help="Feature, module, or architecture area to modernize.",
+        ),
+    ] = None,
+    goal: Annotated[
+        str | None,
+        typer.Option(
+            "--goal",
+            help="Desired modernization outcome.",
+        ),
+    ] = None,
+    max_tickets: Annotated[
+        int,
+        typer.Option(
+            "--max-tickets",
+            min=1,
+            help="Maximum number of tickets in the iteration.",
+        ),
+    ] = 5,
     max_revisions: Annotated[
         int,
         typer.Option(
             "--max-revisions",
             min=0,
-            help="Maximum number of ticket revision attempts.",
+            help="Global budget for ticket revision attempts.",
         ),
     ] = 2,
+    allow_structural_summary: Annotated[
+        bool,
+        typer.Option(
+            "--allow-structural-summary",
+            help="Send repository-wide structure counts, path and line hints to the LLM.",
+        ),
+    ] = False,
+    allow_source_access: Annotated[
+        bool,
+        typer.Option(
+            "--allow-source-access",
+            help=(
+                "Permit reading source files within resolved scope "
+                "and sending selected snippets to the configured LLM."
+            ),
+        ),
+    ] = False,
+    allow_supporting_changes: Annotated[
+        bool,
+        typer.Option(
+            "--allow-supporting-changes/--no-supporting-changes",
+            help="Allow related components in the modernization scope.",
+        ),
+    ] = True,
     debug: Annotated[
         bool,
         typer.Option(
             "--debug",
-            help="Display detailed exception tracebacks.",
+            help="Display sanitized diagnostics.",
         ),
     ] = False,
 ) -> None:
-    """Run the complete AI-powered modernization workflow."""
+    """Run scoped, evidence-grounded modernization."""
 
-    typer.echo("Starting ArchItera modernization workflow.")
-    typer.echo("Resolving repository...")
+    typer.echo("Repository metadata is sent to the configured LLM.")
 
-    try:
-        from architera.workflow.graph import ModernizationWorkflow
+    request = ModernizationRequest(
+        focus=focus,
+        goal=goal,
+        max_tickets=max_tickets,
+        allow_supporting_changes=allow_supporting_changes,
+    )
 
+    typer.echo(f"Maximum tickets: {request.max_tickets}")
+    typer.echo(f"Maximum revisions: {max_revisions}")
+    typer.echo(f"Supporting changes: {allow_supporting_changes}")
+    typer.echo(f"Source access: {allow_source_access}")
+
+    if allow_structural_summary:
+        typer.echo("Repository-wide structural summaries will be sent to the configured LLM.")
+    if allow_source_access:
+        typer.echo("Selected source snippets may be transmitted to the configured LLM provider.")
+    else:
+        typer.echo(
+            "Source investigation is disabled. Only planning and draft generation are available."
+        )
+
+    with _errors(debug):
+        validate_source(source)
+        settings = load_settings()
+        llm = create_llm(settings)
+        output = check_path(output)
         with resolve_repository(source) as root:
-            typer.echo(f"Scanning repository: {root.name}")
-            snapshot = scan_repository(root)
+            with stage("scan_repository") as metrics:
+                snapshot = scan_repository(root)
+                metrics["files"] = len(snapshot.files)
+            run_info = RunMetadata.create(
+                source,
+                root,
+                snapshot,
+                settings,
+                request,
+                allow_source_access,
+                allow_structural_summary,
+                max_revisions,
+            )
+            name = snapshot.repository_name
+            if not name or Path(name).name != name or name in {".", ".."}:
+                raise RecoveryError("Invalid repository name.")
+            directory = check_path(output / name / run_info.run_id)
+            directory.mkdir(parents=True, mode=0o700, exist_ok=False)
+            with locked_directory(directory):
+                _execute(directory, root, run_info, snapshot, settings, llm, resume=False)
 
-        typer.echo(f"Files discovered: {len(snapshot.files)}")
-        typer.echo(f"Maximum revisions: {max_revisions}")
 
-        timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+@app.command()
+@_with_progress
+def resume(
+    run_directory: Path,
+    allow_source_access: Annotated[bool, typer.Option("--allow-source-access")] = False,
+    allow_structural_summary: Annotated[bool, typer.Option("--allow-structural-summary")] = False,
+    debug: Annotated[bool, typer.Option("--debug")] = False,
+) -> None:
+    """Continue an unfinished run with the original permissions and model."""
+    with _errors(debug):
+        settings = load_settings()
+        with locked_directory(run_directory) as directory:
+            info, snapshot = load_run(
+                directory, settings, allow_source_access, allow_structural_summary
+            )
+            llm = create_llm(settings)
+            with resolve_repository(
+                info.source, revision=info.commit_sha if info.remote else None
+            ) as root:
+                info.verify_repository(root, directory)
+                _execute(directory, root, info, snapshot, settings, llm, resume=True)
 
-        run_id = f"{timestamp}-{uuid4().hex[:8]}"
 
-        output_dir = output / snapshot.repository_name / run_id
-
-        output_dir.mkdir(parents=True, exist_ok=False)
-
-        # Preserve the snapshot even if the AI workflow fails.
-        snapshot_path = output_dir / "snapshot.json"
-
-        snapshot_path.write_text(
-            snapshot.model_dump_json(indent=2),
-            encoding="utf-8",
-        )
-
-        typer.echo(f"Snapshot saved: {snapshot_path.resolve()}")
-        typer.echo("")
-        typer.echo("Running AI modernization workflow...")
-
-        workflow = ModernizationWorkflow()
-
-        state = workflow.run(
-            snapshot=snapshot,
-            max_revisions=max_revisions,
-        )
-
-        typer.echo("Exporting modernization reports...")
-
-        exporter = ReportExporter()
-
-        exported_files = exporter.export(
-            state=state,
-            output_dir=output_dir,
-        )
-
-    except (LLMConfigurationError, RepositoryURLError) as error:
+@contextmanager
+def _errors(debug):
+    try:
+        yield
+    except typer.Exit:
+        raise
+    except (LLMConfigurationError, RepositoryURLError, RecoveryError) as error:
         typer.echo(f"Error: {error}", err=True)
-        raise typer.Exit(code=1) from None
     except Exception as error:
-        typer.echo(
-            f"Workflow failed: {type(error).__name__}",
-            err=True,
-        )
-
+        typer.echo("Workflow failed. Check repository access and checkpoint storage.", err=True)
         if debug:
-            raise
+            typer.echo(f"DEBUG {type(error).__name__}", err=True)
+    else:
+        return
+    raise typer.Exit(1) from None
 
-        typer.echo(
-            "Run again with --debug to display detailed error information.",
-            err=True,
+
+def _execute(output_dir, root, info, snapshot, settings, llm, *, resume):
+    typer.echo(f"Run directory: {output_dir}")
+    max_revisions = info.max_revisions
+    try:
+        state, exported_files = execute(
+            output_dir, root, info, snapshot, settings, llm, ScopedReportExporter(), resume=resume
         )
-
-        raise typer.Exit(code=1) from error
-
+    except RunFailure as error:
+        failure = error.failure
+        label = STAGES.get(error.stage, "Initialization")
+        status = f" (HTTP {failure.status})" if failure.status else ""
+        typer.echo(f"Workflow failed: {failure.category}{status} during {label}.", err=True)
+        typer.echo(
+            "Retries exhausted." if failure.exhausted else "Retries not exhausted.", err=True
+        )
+        hint = {
+            "authentication": "Check the selected provider's API key and permissions.",
+            "model": "Check model availability and access for your account.",
+            "quota": "Check the provider's quota and billing settings.",
+            "invalid_request": "Check model support for structured output and tool calls.",
+            "checkpoint": "Check private storage, permissions and available space.",
+            "rate_limit": "Wait for the provider's rate limit to reset.",
+            "timeout": "Check connectivity and LLM_TIMEOUT.",
+            "network": "Check connectivity to the configured provider.",
+            "unavailable": "Wait for the provider to become available.",
+        }.get(failure.category)
+        if hint:
+            typer.echo(hint, err=True)
+        if error.recoverable:
+            command = ["architera", "resume", str(output_dir)]
+            if info.source_access_enabled:
+                command.append("--allow-source-access")
+            if info.structural_summary_enabled:
+                command.append("--allow-structural-summary")
+            typer.echo("Resume saved stages with " + shlex.join(command), err=True)
+        else:
+            typer.echo("No usable checkpoint.", err=True)
+        typer.echo("Use --debug for sanitized diagnostics.", err=True)
+        raise typer.Exit(130 if failure.category == "interrupted" else 1) from None
     typer.echo("")
     typer.echo("--- Modernization Summary ---")
     typer.echo(f"Repository: {snapshot.repository_name}")
     typer.echo(f"Status: {state['status']}")
-    typer.echo(f"Revisions: {state['revision_count']}")
+    typer.echo(f"Revisions: {state['revision_count']}/{max_revisions}")
+
+    reason = state.get("termination_reason")
+
+    if reason:
+        typer.echo(f"Reason: {reason}")
 
     analysis = state.get("analysis")
 
     if analysis is not None:
         typer.echo(f"Architecture areas assessed: {len(analysis.area_assessments)}")
+
         typer.echo(f"Findings: {len(analysis.findings)}")
 
     roadmap = state.get("roadmap")
@@ -202,25 +384,42 @@ def run(
         initiative_count = sum(len(phase.initiatives) for phase in roadmap.phases)
 
         typer.echo(f"Roadmap phases: {len(roadmap.phases)}")
-        typer.echo(f"Initiatives: {initiative_count}")
-        typer.echo(f"Roadmap coverage areas: {len(roadmap.coverage)}")
+        typer.echo(f"Global initiatives: {initiative_count}")
 
-    initiative = state.get("selected_initiative")
+    scope = state.get("scope")
 
-    if initiative is not None:
-        typer.echo(f"Selected initiative: {initiative.title}")
+    if scope is not None:
+        typer.echo(f"Resolved scope: {scope.name}")
+        typer.echo(f"Scope status: {scope.status}")
 
-    batch = state.get("ticket_batch")
+    plan = state.get("plan")
 
-    if batch is not None:
-        typer.echo(f"Generated tickets: {len(batch.tickets)}")
+    if plan is not None:
+        typer.echo(f"Planned changes: {len(plan.changes)}")
 
-    evaluation = state.get("evaluation")
+    draft_batch = state.get("draft_batch")
 
-    if evaluation is not None:
-        typer.echo(f"Evaluation passed: {evaluation.passed}")
-        typer.echo(f"Blocking errors: {evaluation.error_count}")
-        typer.echo(f"Warnings: {evaluation.warning_count}")
+    if draft_batch is not None:
+        typer.echo(f"Draft tickets: {draft_batch.ticket_count}")
+
+    typer.echo(f"Investigated tickets: {len(state['investigations'])}")
+
+    typer.echo(f"Refined tickets: {len(state['refined_tickets'])}")
+
+    evaluations = state["individual_evaluations"]
+
+    passed_count = sum(evaluation.passed for evaluation in evaluations.values())
+
+    typer.echo(f"Individual evaluations passed: {passed_count}/{len(evaluations)}")
+
+    batch_evaluation = state.get("batch_evaluation")
+
+    if batch_evaluation is not None:
+        typer.echo(f"Batch evaluation passed: {batch_evaluation.passed}")
+
+        typer.echo(f"Blocking errors: {batch_evaluation.error_count}")
+
+        typer.echo(f"Warnings: {batch_evaluation.warning_count}")
 
     typer.echo("")
     typer.echo("--- Exported Reports ---")
@@ -231,18 +430,29 @@ def run(
     typer.echo("")
     typer.echo(f"Reports directory: {output_dir.resolve()}")
 
-    if state["status"] == "revision_limit_reached":
-        typer.echo(
-            "Automatic validation failed. Manual review and corrections are required.",
-            err=True,
-        )
-        raise typer.Exit(code=2)
-
     if state["status"] == "ready_for_review":
         typer.echo("Tickets are ready for human review.")
 
-    if state["status"] == "no_actionable_initiatives":
-        typer.echo("No actionable modernization initiatives.")
+        typer.echo("No source code changes have been performed.")
+
+    elif state["status"] == "no_actionable_changes":
+        typer.echo("No actionable modernization changes identified.")
+
+    elif state["status"] == "source_access_required":
+        typer.echo(
+            "Planning completed. Source investigation requires --allow-source-access.",
+            err=True,
+        )
+
+        raise typer.Exit(code=2)
+
+    else:
+        typer.echo(
+            "Modernization requires further investigation or manual review.",
+            err=True,
+        )
+
+        raise typer.Exit(code=2)
 
 
 if __name__ == "__main__":

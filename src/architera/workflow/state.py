@@ -1,43 +1,103 @@
-"""Shared state for the modernization workflow."""
+"""Shared state for modernization workflows."""
 
+from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from architera.models.analysis.architecture import ArchitectureAnalysis
-from architera.models.evaluation.result import EvaluationResult
-from architera.models.roadmap.initiative import ModernizationInitiative
+from architera.models.evaluation.scoped import (
+    BatchEvaluationResult,
+    EvaluationIssue,
+    IndividualEvaluationResult,
+)
+from architera.models.investigation.result import InvestigationResult
+from architera.models.planning.plan import ScopedModernizationPlan
+from architera.models.planning.request import ModernizationRequest
+from architera.models.planning.scope import ResolvedScope
 from architera.models.roadmap.roadmap import ModernizationRoadmap
 from architera.models.snapshot import RepositorySnapshot
-from architera.models.ticket.batch import TicketBatch
+from architera.models.ticket.draft_batch import DraftTicketBatch
+from architera.models.ticket.refined import RefinedTicket
+from architera.models.ticket.refined_batch import RefinedTicketBatch
 
-WorkflowStatus = Literal[
+ScopedWorkflowStatus = Literal[
     "running",
-    "no_actionable_initiatives",
+    "unresolved_scope",
+    "no_actionable_changes",
+    "source_access_required",
     "ready_for_review",
+    "human_review_required",
     "revision_limit_reached",
 ]
 
 
-class WorkflowState(TypedDict):
-    """State shared between modernization workflow nodes."""
+RevisionAction = Literal[
+    "reinvestigate",
+    "revise_ticket",
+]
 
-    # Input
+
+class RevisionRecord(TypedDict):
+    """One budgeted attempt, without model text or source content."""
+
+    ticket_id: str
+    revision_number: int
+    action: RevisionAction
+    reason: str
+    triggered_by: Literal["individual", "batch"]
+    previous_evaluation_passed: bool
+    batch_passed: bool | None
+    evaluation_passed: bool | None
+    new_evidence: bool | None
+
+
+class ScopedWorkflowState(TypedDict):
+    """Shared state for scoped agentic modernization."""
+
+    # Repository and user input
+
     snapshot: RepositorySnapshot
-    completed_ids: set[str]
-    max_revisions: int
+    repository_root: Path
+    request: ModernizationRequest
+    allow_source_access: bool
+    allow_structural_summary: bool
 
-    # Architecture analysis
+    # Global architecture analysis
+
     analysis: NotRequired[ArchitectureAnalysis]
-
-    # Modernization planning
     roadmap: NotRequired[ModernizationRoadmap]
-    selected_initiative: NotRequired[ModernizationInitiative | None]
 
-    # Ticket generation and evaluation
-    ticket_batch: NotRequired[TicketBatch]
-    evaluation: NotRequired[EvaluationResult]
+    # Scoped iteration planning
 
-    # Revision control
+    scope: NotRequired[ResolvedScope]
+    plan: NotRequired[ScopedModernizationPlan]
+    draft_batch: NotRequired[DraftTicketBatch]
+
+    # Individual ticket processing
+
+    investigations: dict[str, InvestigationResult]
+    refined_tickets: dict[str, RefinedTicket]
+    individual_evaluations: dict[str, IndividualEvaluationResult]
+
+    # Batch quality evaluation
+
+    refined_batch: NotRequired[RefinedTicketBatch | None]
+    batch_evaluation: NotRequired[BatchEvaluationResult | None]
+
+    # Ticket scheduling
+
+    pending_ticket_ids: list[str]
+    current_ticket_id: str | None
+
+    # Evaluation-driven corrections
+
+    revision_feedback: dict[str, list[EvaluationIssue]]
+    revision_actions: dict[str, RevisionAction]
+    revision_history: list[RevisionRecord]
+
+    max_revisions: int
     revision_count: int
 
-    # Workflow status
-    status: WorkflowStatus
+    # Workflow lifecycle
+
+    status: ScopedWorkflowStatus
+    termination_reason: str | None
