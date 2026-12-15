@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 
 from architera.cli import app
 from architera.models.snapshot import RepositorySnapshot
+from test_cli import unstyle
 from test_scoped_workflow_nodes import state as state
 
 runner = CliRunner()
@@ -247,8 +248,10 @@ def test_scoped_help():
     result = runner.invoke(app, ["run", "--help"])
 
     assert result.exit_code == 0
-    assert "--focus" in result.output
-    assert "--goal" in result.output
+
+    output = unstyle(result.output)
+    assert "--focus" in output
+    assert "--goal" in output
 
 
 def test_progress_levels_and_failure_privacy(tmp_path, cli_environment):
