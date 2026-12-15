@@ -75,19 +75,24 @@ jobs:
           "$RUNNER_TEMP/smoke/bin/python" - <<'PY'
           from architera.prompts.loader import load_prompt
           from architera.analysis.catalog import load_architecture_catalog
-          from architera.workflow.graph import ModernizationWorkflow
-          from architera.scanners.repository import scan_repository
+          from architera.workflow.graph import ScopedModernizationWorkflow
 
           for name in [
               "architecture",
               "roadmap",
-              "ticket",
-              "evaluation",
-              "revision",
+              "scope",
+              "scoped_plan",
+              "decomposition",
+              "investigation",
+              "investigation_summary",
+              "refinement",
+              "individual_evaluation",
+              "batch_evaluation",
           ]:
               assert load_prompt(name)
               print(f"OK: {name} prompt")
 
+          assert callable(ScopedModernizationWorkflow.run)
           catalog = load_architecture_catalog()
           assert len(catalog.areas) == 20
           print("All package checks passed!")

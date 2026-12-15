@@ -1,6 +1,7 @@
 """Discovery and analysis of Android and Gradle project modules."""
 
 import re
+from collections.abc import Container
 from pathlib import Path, PurePosixPath
 
 from architera.models.android.module import AndroidModule
@@ -69,21 +70,22 @@ def resolve_module_name(module_path: str) -> str:
     return ":" + module_path.replace("/", ":")
 
 
+def enclosing_module(file_path: str, module_paths: Container[str]) -> str | None:
+    """Return the nearest module, including a root module when present."""
+    for parent in PurePosixPath(file_path).parents:
+        candidate = parent.as_posix()
+        if candidate in module_paths:
+            return candidate
+    return None
+
+
 def belongs_to_module(
     file_path: str,
     module_path: str,
     module_paths: set[str],
 ) -> bool:
     """Check whether a file belongs to the nearest enclosing module."""
-    parents = PurePosixPath(file_path).parents
-
-    for parent in parents:
-        candidate = parent.as_posix()
-
-        if candidate in module_paths:
-            return candidate == module_path
-
-    return False
+    return enclosing_module(file_path, module_paths) == module_path
 
 
 def scan_modules(

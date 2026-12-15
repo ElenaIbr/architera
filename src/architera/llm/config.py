@@ -1,6 +1,6 @@
 """Configuration for language model providers."""
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,10 +11,20 @@ class LLMSettings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
+        allow_inf_nan=False,
     )
 
-    llm_provider: str = "google_genai"
-    llm_model: str = "gemini-3.1-flash-lite"
+    llm_provider: str
+    llm_model: str
+
+    @field_validator("llm_provider", "llm_model")
+    @classmethod
+    def required_identifier(cls, value: str) -> str:
+        value = value.strip()
+        if not value or not value.isprintable():
+            raise ValueError("An explicit identifier is required.")
+        return value
 
     llm_temperature: float = Field(
         default=0.0,
