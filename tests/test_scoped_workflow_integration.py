@@ -28,10 +28,6 @@ from test_ticket_refiner import make_investigation
 def workflow(nodes, state):
     """Build a real LangGraph with mocked domain components."""
 
-    nodes.analyzer.analyze.return_value = state["analysis"]
-
-    nodes.roadmap_generator.generate.return_value = state["roadmap"]
-
     nodes.scope_resolver.resolve.return_value = state["scope"]
 
     nodes.planner.generate.return_value = state["plan"]
@@ -91,8 +87,15 @@ class TestHappyPath:
         assert result["pending_ticket_ids"] == []
         assert result["current_ticket_id"] is None
 
-        assert result["analysis"] == state["analysis"]
-        assert result["roadmap"] == state["roadmap"]
+        assert "analysis" not in result and "roadmap" not in result
+        for component in (
+            nodes.scope_resolver.resolve,
+            nodes.planner.generate,
+            nodes.decomposer.decompose,
+        ):
+            assert component.call_args.kwargs["analysis"] is None
+            assert component.call_args.kwargs["roadmap"] is None
+        assert nodes.batch_evaluator.evaluate.call_args.kwargs["roadmap"] is None
         assert result["scope"] == state["scope"]
         assert result["plan"] == state["plan"]
 
@@ -104,8 +107,6 @@ class TestHappyPath:
         assert result["batch_evaluation"].passed
         assert result["revision_history"] == []
 
-        nodes.analyzer.analyze.assert_called_once()
-        nodes.roadmap_generator.generate.assert_called_once()
         nodes.scope_resolver.resolve.assert_called_once()
         nodes.planner.generate.assert_called_once()
         nodes.decomposer.decompose.assert_called_once()
@@ -116,10 +117,6 @@ class TestHappyPath:
 
     def test_executes_components_in_expected_order(self, workflow, nodes, state):
         tracker = Mock()
-
-        tracker.attach_mock(nodes.analyzer.analyze, "analyze")
-
-        tracker.attach_mock(nodes.roadmap_generator.generate, "roadmap")
 
         tracker.attach_mock(nodes.scope_resolver.resolve, "scope")
 
@@ -140,8 +137,6 @@ class TestHappyPath:
         actual_order = [entry[0] for entry in tracker.mock_calls]
 
         assert actual_order == [
-            "analyze",
-            "roadmap",
             "scope",
             "plan",
             "decompose",
@@ -235,8 +230,8 @@ class TestIndividualRevision:
         assert result["revision_actions"] == {}
         assert result["revision_feedback"] == {}
 
-        nodes.analyzer.analyze.assert_called_once()
-        nodes.roadmap_generator.generate.assert_called_once()
+        nodes.scope_resolver.resolve.assert_called_once()
+        nodes.planner.generate.assert_called_once()
         nodes.decomposer.decompose.assert_called_once()
 
     def test_reinvestigation_refreshes_evidence(self, workflow, nodes, state):
@@ -264,8 +259,8 @@ class TestIndividualRevision:
 
         assert second_investigation["previous_investigation"] is not None
 
-        nodes.analyzer.analyze.assert_called_once()
-        nodes.roadmap_generator.generate.assert_called_once()
+        nodes.scope_resolver.resolve.assert_called_once()
+        nodes.planner.generate.assert_called_once()
 
     def test_exhausted_revision_budget_stops_workflow(self, workflow, nodes, state):
         issue = make_issue(action="revise_ticket")
@@ -413,7 +408,7 @@ class TestBatchRevision:
         assert record["previous_evaluation_passed"] is False
         assert record["batch_passed"] is True
 
-        nodes.analyzer.analyze.assert_called_once()
+        nodes.scope_resolver.resolve.assert_called_once()
         nodes.decomposer.decompose.assert_called_once()
 
     def test_batch_revision_refreshes_individual_evaluation(self, workflow, nodes, state):
@@ -516,7 +511,7 @@ class TestWorkflowLifecycle:
         assert second["revision_count"] == 0
         assert second["batch_evaluation"] is None
 
-        assert nodes.analyzer.analyze.call_count == 2
+        assert nodes.scope_resolver.resolve.call_count == 2
 
     def test_rejects_negative_revision_budget(self, workflow, nodes, state):
         with pytest.raises(
@@ -529,7 +524,7 @@ class TestWorkflowLifecycle:
                 max_revisions=-1,
             )
 
-        nodes.analyzer.analyze.assert_not_called()
+        nodes.scope_resolver.resolve.assert_not_called()
 
     def test_rejects_file_as_repository_root(self, workflow, nodes, state):
         root_file = state["repository_root"] / "file.txt"
@@ -545,7 +540,7 @@ class TestWorkflowLifecycle:
                 repository_root=root_file,
             )
 
-        nodes.analyzer.analyze.assert_not_called()
+        nodes.scope_resolver.resolve.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -645,15 +640,13 @@ def test_repeated_batch_investigation_stops_without_new_evidence(workflow, nodes
     ],
 )
 def test_unresolved_ticket_preserves_independent_work_and_exports_dependencies(
-    workflow, nodes, state, tmp_path, snapshot, analysis, roadmap, action, budget, status
+    workflow, nodes, state, tmp_path, snapshot, action, budget, status
 ):
     import json
 
     from architera.export.scoped_exporter import ScopedReportExporter
 
     state["snapshot"] = snapshot
-    nodes.analyzer.analyze.return_value = analysis
-    nodes.roadmap_generator.generate.return_value = roadmap
     first = make_ticket()
     second = first.model_copy(update={"id": "T02"})
     dependent = first.model_copy(update={"id": "T03", "dependencies": ["T01"]})
@@ -735,7 +728,7 @@ def test_rejected_revision_retains_prior_steps_and_unresolved_feedback(workflow,
 def test_structural_summary_permission_is_per_run(workflow, nodes, state):
     result = run_workflow(workflow, state, allow_structural_summary=True, allow_source_access=False)
     assert result["status"] == "source_access_required"
-    nodes.analyzer.analyze.assert_called_once_with(state["snapshot"], allow_structural_summary=True)
+    assert result["allow_structural_summary"] is True
     nodes.investigator.investigate.assert_not_called()
-    run_workflow(workflow, state)
-    assert nodes.analyzer.analyze.call_args.kwargs["allow_structural_summary"] is False
+    next_run = run_workflow(workflow, state)
+    assert next_run["allow_structural_summary"] is False

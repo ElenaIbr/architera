@@ -294,7 +294,7 @@ def run(
         bool,
         typer.Option(
             "--allow-structural-summary",
-            help="Send repository-wide counts, path and line hints to the LLM.",
+            help="Record consent for resume. Scoped runs do not send structural summaries.",
         ),
     ] = False,
     allow_source_access: Annotated[
@@ -333,7 +333,7 @@ def run(
 
     # Structural summaries and source access are separate permissions.
     if allow_structural_summary:
-        typer.echo("Repository-wide structural summaries will be sent to the configured LLM.")
+        typer.echo("Consent recorded. Scoped runs do not send structural summaries.")
 
     if allow_source_access:
         typer.echo("Selected source snippets may be transmitted to the configured LLM provider.")

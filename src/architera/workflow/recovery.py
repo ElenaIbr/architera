@@ -34,15 +34,19 @@ from architera.workflow.graph import (
     StrategicModernizationWorkflow,
     workflow_config,
 )
-from architera.workflow.progress import STAGES, stage, stage_listener
+from architera.workflow.progress import stage, stage_listener
 from architera.workflow.state import (
     ScopedWorkflowState,
     StrategicWorkflowState,
 )
 
 # Workflow compatibility versions.
-# The existing scoped version is preserved for backward compatibility.
-VERSION = "scoped-1/sqlite-json-1"
+#
+# Scoped workflow version 2 starts directly with scope resolution
+# and no longer requires global architecture analysis or roadmap generation.
+#
+# The strategic graph and checkpoint serialization format are unchanged.
+VERSION = "scoped-2/sqlite-json-1"
 STRATEGIC_VERSION = "strategic-1/sqlite-json-1"
 
 SUPPORTED_VERSIONS = {
@@ -50,9 +54,42 @@ SUPPORTED_VERSIONS = {
     STRATEGIC_VERSION,
 }
 
+
+# Nodes belonging to the strategic modernization graph.
 STRATEGIC_STAGES = {
     "analyze",
     "generate_roadmap",
+}
+
+
+# Nodes belonging to the independent scoped modernization graph.
+SCOPED_STAGES = {
+    "resolve_scope",
+    "generate_plan",
+    "decompose_tickets",
+    "select_ticket",
+    "investigate_ticket",
+    "refine_ticket",
+    "evaluate_ticket",
+    "schedule_revision",
+    "evaluate_batch",
+    "finalize",
+}
+
+
+# Scoped stages that may execute without source-access authorization.
+SCOPED_STAGES_WITHOUT_SOURCE_ACCESS = {
+    "resolve_scope",
+    "generate_plan",
+    "decompose_tickets",
+    "finalize",
+}
+
+
+# Lifecycle stages outside the LangGraph graph.
+LIFECYCLE_STAGES = {
+    "initialize",
+    "export_reports",
 }
 
 
@@ -177,11 +214,11 @@ class RunMetadata(BaseModel):
         remote = is_remote_repository(source)
 
         return cls(
-            run_id=(f"{created:%Y%m%dT%H%M%SZ}-{uuid4().hex[:8]}"),
+            run_id=f"{created:%Y%m%dT%H%M%SZ}-{uuid4().hex[:8]}",
             compatibility=compatibility,
             source=source if remote else str(root.resolve()),
             remote=remote,
-            commit_sha=(snapshot.git.commit_sha if snapshot.git else None),
+            commit_sha=snapshot.git.commit_sha if snapshot.git else None,
             fingerprint=fingerprint(snapshot.files),
             snapshot_sha256=hashlib.sha256(snapshot.model_dump_json(indent=2).encode()).hexdigest(),
             request=request,
@@ -338,28 +375,27 @@ def load_run(
         }:
             raise RecoveryError("This run has already finished. Review its reports.")
 
-        # Validate the workflow version and directory identity.
-        if run.compatibility not in SUPPORTED_VERSIONS or run.run_id != directory.name:
+        # Checkpoints must match a supported workflow topology.
+        # Older scoped graphs cannot be restored into the independent
+        # scoped modernization workflow.
+        if run.compatibility not in SUPPORTED_VERSIONS:
+            raise RecoveryError(
+                "Incompatible workflow version. "
+                "Use the original ArchItera version or start a new run."
+            )
+
+        if run.run_id != directory.name:
             raise RecoveryError("Incompatible workflow or run identity.")
 
-        # Validate that the saved stage belongs to the selected workflow.
-        allowed_stages = (
-            STRATEGIC_STAGES
-            | {
-                "initialize",
-                "export_reports",
-            }
-            if run.is_strategic
-            else {
-                *STAGES,
-                "initialize",
-            }
-        )
+        # Validate the saved stage against the selected workflow.
+        workflow_stages = STRATEGIC_STAGES if run.is_strategic else SCOPED_STAGES
+
+        allowed_stages = workflow_stages | LIFECYCLE_STAGES
 
         if run.last_stage not in allowed_stages:
             raise RecoveryError("Incompatible workflow or run identity.")
 
-        # Validate the workflow-specific configuration before recovery.
+        # Validate workflow-specific configuration before recovery.
         config = _run_config(run)
 
         # The model identity and temperature must match the original run.
@@ -463,7 +499,8 @@ def validate_strategic_state(
 
     roadmap = state.get("roadmap")
 
-    # The strategic graph is linear. A pending stage cannot already have a result.
+    # The strategic graph is linear.
+    # A pending stage cannot already have a result.
     if ("analyze" in saved.next and analysis is not None) or (
         "generate_roadmap" in saved.next and roadmap is not None
     ):
@@ -490,7 +527,11 @@ def validate_scoped_state(
     snapshot: RepositorySnapshot,
     root: Path,
 ):
-    """Validate scoped state before using restored evidence or tool permissions."""
+    """Validate restored independent scoped workflow state.
+
+    Strategic artifacts are optional and are not required
+    to restore scoped planning or ticket processing.
+    """
 
     if run.request is None or run.max_revisions is None:
         raise RecoveryError("Missing scoped modernization configuration.")
@@ -501,7 +542,7 @@ def validate_scoped_state(
     )
 
     # Verify repository identity, user request, permissions,
-    # revision history and the current position in the graph.
+    # revision history and the current position in the scoped graph.
     if (
         state["snapshot"] != snapshot
         or state["repository_root"] != root
@@ -512,7 +553,7 @@ def validate_scoped_state(
         or not 0 <= state["revision_count"] <= run.max_revisions
         or state["revision_count"] != len(state["revision_history"])
         or len(saved.next) > 1
-        or any(name not in STAGES for name in saved.next)
+        or set(saved.next) - SCOPED_STAGES
         or (not saved.next and state["status"] == "running")
     ):
         raise RecoveryError("Checkpoint state does not match this run.")
@@ -529,20 +570,12 @@ def validate_scoped_state(
         raise RecoveryError("Checkpoint contains an invalid scope.")
 
     # A workflow without source access may only contain
-    # architecture analysis, planning and draft generation results.
+    # scope resolution, planning and draft generation results.
     if not run.source_access_enabled and (
         state["investigations"]
         or state["refined_tickets"]
         or state["individual_evaluations"]
-        or set(saved.next)
-        - {
-            "analyze",
-            "generate_roadmap",
-            "resolve_scope",
-            "generate_plan",
-            "decompose_tickets",
-            "finalize",
-        }
+        or set(saved.next) - SCOPED_STAGES_WITHOUT_SOURCE_ACCESS
     ):
         raise RecoveryError("Checkpoint requires unauthorized source access.")
 
@@ -788,6 +821,7 @@ def _execute_graph(
                     )
 
                 else:
+                    # Scoped execution starts directly with scope resolution.
                     state = workflow.run(
                         snapshot=snapshot,
                         repository_root=root,
@@ -819,6 +853,8 @@ def _execute_graph(
                     run.execution_status = "completed"
 
                 else:
+                    # Scoped completion depends only on the scoped result,
+                    # not on the presence of global strategic artifacts.
                     run.execution_status = (
                         "completed"
                         if state["status"]

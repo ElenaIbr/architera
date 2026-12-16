@@ -42,6 +42,19 @@ def project(tmp_path):
 
 @pytest.fixture
 def models(monkeypatch, llm, analysis, roadmap):
+    for component in (
+        "ScopeResolver",
+        "ScopedPlanner",
+        "TicketDecomposer",
+        "InvestigationAgent",
+        "TicketRefiner",
+        "IndividualTicketEvaluator",
+        "BatchEvaluator",
+    ):
+        monkeypatch.setattr(
+            f"architera.workflow.graph.{component}",
+            Mock(side_effect=pytest.fail.Exception(f"Unexpected scoped component: {component}")),
+        )
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     monkeypatch.setenv("LLM_MODEL", "offline-model")
     monkeypatch.setenv("OPENAI_API_KEY", KEY)
@@ -93,7 +106,7 @@ def test_roadmap(project, models, analysis, roadmap, authorized):
 
     info = metadata(directory)
     assert info["workflow"] == "strategic"
-    assert info["compatibility"] == STRATEGIC_VERSION
+    assert info["compatibility"] == STRATEGIC_VERSION == "strategic-1/sqlite-json-1"
     assert info["run_id"] == directory.name
     assert info["repository_name"] == project.name
     assert info["execution_status"] == "completed"
@@ -149,15 +162,17 @@ def test_resume_generation(failed, models):
     assert set(metadata(failed)["exported_files"]) == REPORTS
 
 
-@pytest.mark.parametrize("stage", ["analyze", "generate_roadmap"])
-def test_reject_checkpoint_scheduling_completed_stage(failed, models, monkeypatch, roadmap, stage):
+@pytest.mark.parametrize(
+    "stage", ["analyze", "generate_roadmap", "resolve_scope", "evaluate_batch"]
+)
+def test_reject_inconsistent_strategic_stage(failed, models, monkeypatch, roadmap, stage):
     get_state = CompiledStateGraph.get_state
 
     def inconsistent_state(graph, config):
         saved = get_state(graph, config)
         assert saved.next == ("generate_roadmap",) and "analysis" in saved.values
-        if stage == "analyze":
-            return saved._replace(next=("analyze",))
+        if stage != "generate_roadmap":
+            return saved._replace(next=(stage,))
         return saved._replace(values={**saved.values, "roadmap": roadmap})
 
     monkeypatch.setattr(CompiledStateGraph, "get_state", inconsistent_state)
@@ -196,13 +211,17 @@ def test_resume_publication(project, models, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "damage", ["version", "scoped", "repository", "summary", "source", "database"]
+    "damage", ["version", "scoped", "scoped_stage", "repository", "summary", "source", "database"]
 )
 def test_resume_rejected(failed, project, models, damage):
     flags = [SUMMARY]
     if damage in {"version", "scoped"}:
         info = metadata(failed)
         info["compatibility"] = VERSION if damage == "scoped" else "unknown"
+        (failed / "run.json").write_text(json.dumps(info))
+    elif damage == "scoped_stage":
+        info = metadata(failed)
+        info["last_stage"] = "resolve_scope"
         (failed / "run.json").write_text(json.dumps(info))
     elif damage == "repository":
         (project / "src/main/Hub.kt").write_text("class Changed")

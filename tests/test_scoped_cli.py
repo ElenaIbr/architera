@@ -48,9 +48,6 @@ def cli_environment(monkeypatch, state):
     result["status"] = "ready_for_review"
     result["termination_reason"] = "Evaluation passed."
 
-    result.pop("analysis", None)
-    result.pop("roadmap", None)
-
     workflow = Mock()
 
     def run(**kwargs):
@@ -368,3 +365,79 @@ def test_structural_summary_and_source_permissions_are_independent(
     assert result.exit_code == 0
     assert cli_environment["workflow"].run.call_args.kwargs["allow_structural_summary"] is summary
     assert cli_environment["workflow"].run.call_args.kwargs["allow_source_access"] is source
+
+
+@pytest.mark.parametrize("summary", [False, True])
+def test_scoped_cli_plans_without_strategic_components(monkeypatch, tmp_path, state, llm, summary):
+    import json
+    import re
+
+    from architera.models.planning.plan import ScopedModernizationPlan
+    from architera.models.planning.scope import ResolvedScope
+    from architera.models.ticket.draft_batch import DraftTicketBatch
+
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MODEL", "offline-model")
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-offline-secret")
+    monkeypatch.setattr("architera.cli.create_llm", Mock(return_value=llm))
+    for component in ("ArchitectureAnalyzer", "RoadmapGenerator"):
+        monkeypatch.setattr(
+            f"architera.workflow.graph.{component}",
+            Mock(side_effect=pytest.fail.Exception(f"Unexpected strategic component: {component}")),
+        )
+
+    (tmp_path / "build.gradle").write_text("plugins { id 'com.android.application' }")
+    (tmp_path / "AndroidManifest.xml").write_text("<manifest/>")
+    src = tmp_path / "src/main"
+    src.mkdir(parents=True)
+    (src / "Private.kt").write_text('class PrivateSymbol { val value = "private-literal" }')
+    responses = {
+        ResolvedScope: state["scope"],
+        ScopedModernizationPlan: state["plan"],
+        DraftTicketBatch: state["draft_batch"],
+    }
+    prompts = []
+
+    def structured(schema, **kwargs):
+        def answer(messages):
+            prompts.append(messages[-1].content)
+            return responses[schema]
+
+        return Mock(invoke=answer)
+
+    llm.with_structured_output.side_effect = structured
+    options = ["--allow-structural-summary"] if summary else []
+    result = runner.invoke(
+        app, ["run", str(tmp_path), "-o", str(tmp_path / ".architera"), *options]
+    )
+    assert result.exit_code == 2, result.output
+    assert "Source investigation requires --allow-source-access" in result.output
+    assert "will be sent to the configured LLM" not in result.output
+    assert "roadmap is ready" not in result.output
+    assert "Architecture areas assessed" not in result.output
+    assert re.findall(r"stage=(\w+) event=start", result.output) == [
+        "scan_repository",
+        "resolve_scope",
+        "generate_plan",
+        "decompose_tickets",
+        "finalize",
+        "export_reports",
+    ]
+    assert len(prompts) == 3
+    for prompt in prompts:
+        for forbidden in (
+            "structural_summary",
+            "PrivateSymbol",
+            "private-literal",
+            "<architecture_analysis>",
+            "<modernization_roadmap>",
+        ):
+            assert forbidden not in prompt
+    llm.bind_tools.assert_not_called()
+    directory = next(tmp_path.rglob("run.json")).parent
+    assert "PrivateSymbol" in (directory / "snapshot.json").read_text()
+    info = json.loads((directory / "run.json").read_bytes())
+    assert info["structural_summary_enabled"] is summary
+    assert info["source_access_enabled"] is False
+    assert info["human_approval_required"] is True
+    assert info["workflow"] == "scoped" and info["status"] == "source_access_required"

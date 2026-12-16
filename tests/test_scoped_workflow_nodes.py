@@ -6,7 +6,7 @@ import pytest
 
 from architera.models.evaluation.scoped import BatchEvaluationResult
 from architera.models.planning.request import ModernizationRequest
-from architera.workflow.nodes import ScopedWorkflowNodes
+from architera.workflow.nodes import ScopedWorkflowNodes, StrategicWorkflowNodes
 from architera.workflow.progress import progress
 from architera.workflow.state import StrategicWorkflowState
 from test_codebase_tools import make_snapshot, write_file
@@ -16,7 +16,6 @@ from test_plan_validator import (
     make_change,
     make_component,
     make_plan,
-    make_roadmap,
     make_scope,
 )
 from test_scoped_evaluation import (
@@ -31,8 +30,6 @@ from test_ticket_refiner import make_investigation
 @pytest.fixture
 def nodes():
     return ScopedWorkflowNodes(
-        analyzer=Mock(),
-        roadmap_generator=Mock(),
         scope_resolver=Mock(),
         planner=Mock(),
         decomposer=Mock(),
@@ -56,14 +53,17 @@ def state(tmp_path):
         "repository_root": tmp_path,
         "request": ModernizationRequest(),
         "allow_source_access": True,
-        "analysis": Mock(),
-        "roadmap": make_roadmap(),
+        "allow_structural_summary": False,
         "scope": make_scope(
             primary_scope=[make_component(SOURCE_FILE)],
             supporting_scope=[],
         ),
-        "plan": make_plan(changes=[make_change(target_components=[SOURCE_FILE])]),
-        "draft_batch": make_batch(tickets=[make_ticket()]),
+        "plan": make_plan(
+            changes=[make_change(target_components=[SOURCE_FILE], initiative_ids=[])]
+        ),
+        "draft_batch": make_batch(
+            tickets=[make_ticket().model_copy(update={"initiative_ids": []})]
+        ),
         "investigations": {},
         "refined_tickets": {},
         "individual_evaluations": {},
@@ -97,49 +97,62 @@ def make_batch_evaluation(**overrides):
     return BatchEvaluationResult(**data)
 
 
+@pytest.fixture
+def strategic_nodes():
+    return StrategicWorkflowNodes(analyzer=Mock(), roadmap_generator=Mock())
+
+
 @pytest.mark.parametrize("allow_summary", [False, True])
 def test_shared_progress_with_strategic_state(
-    nodes, snapshot, analysis, roadmap, caplog, allow_summary
+    strategic_nodes, snapshot, analysis, roadmap, caplog, allow_summary
 ):
     state: StrategicWorkflowState = {
         "snapshot": snapshot,
         "allow_structural_summary": allow_summary,
     }
-    nodes.analyzer.analyze.return_value = analysis
-    nodes.roadmap_generator.generate.return_value = roadmap
+    strategic_nodes.analyzer.analyze.return_value = analysis
+    strategic_nodes.roadmap_generator.generate.return_value = roadmap
     caplog.set_level("INFO", logger="architera.workflow.progress")
 
-    update = progress(nodes.analyze)(state)
+    update = progress(strategic_nodes.analyze)(state)
     assert update == {"analysis": analysis}
-    nodes.analyzer.analyze.assert_called_once_with(snapshot, allow_structural_summary=allow_summary)
-    assert progress(nodes.generate_roadmap)({**state, **update}) == {"roadmap": roadmap}
-    nodes.roadmap_generator.generate.assert_called_once_with(snapshot=snapshot, analysis=analysis)
+    strategic_nodes.analyzer.analyze.assert_called_once_with(
+        snapshot, allow_structural_summary=allow_summary
+    )
+    assert progress(strategic_nodes.generate_roadmap)({**state, **update}) == {"roadmap": roadmap}
+    strategic_nodes.roadmap_generator.generate.assert_called_once_with(
+        snapshot=snapshot, analysis=analysis
+    )
     for name in ("analyze", "generate_roadmap"):
         assert f"stage={name} event=start" in caplog.text
         assert f"stage={name} event=complete" in caplog.text
     assert "ticket_id" not in caplog.text
 
 
+class TestStrategicNodes:
+    def test_analyze(self, strategic_nodes, snapshot):
+        result = strategic_nodes.analyze({"snapshot": snapshot, "allow_structural_summary": False})
+
+        strategic_nodes.analyzer.analyze.assert_called_once_with(
+            snapshot, allow_structural_summary=False
+        )
+
+        assert result["analysis"] == (strategic_nodes.analyzer.analyze.return_value)
+
+    def test_generate_roadmap(self, strategic_nodes, snapshot, analysis):
+        result = strategic_nodes.generate_roadmap(
+            {"snapshot": snapshot, "analysis": analysis, "allow_structural_summary": False}
+        )
+
+        strategic_nodes.roadmap_generator.generate.assert_called_once_with(
+            snapshot=snapshot,
+            analysis=analysis,
+        )
+
+        assert result["roadmap"] == (strategic_nodes.roadmap_generator.generate.return_value)
+
+
 class TestPlanningNodes:
-    def test_analyze(self, nodes, state):
-        result = nodes.analyze(state)
-
-        nodes.analyzer.analyze.assert_called_once_with(
-            state["snapshot"], allow_structural_summary=False
-        )
-
-        assert result["analysis"] == (nodes.analyzer.analyze.return_value)
-
-    def test_generate_roadmap(self, nodes, state):
-        result = nodes.generate_roadmap(state)
-
-        nodes.roadmap_generator.generate.assert_called_once_with(
-            snapshot=state["snapshot"],
-            analysis=state["analysis"],
-        )
-
-        assert result["roadmap"] == (nodes.roadmap_generator.generate.return_value)
-
     def test_resolves_scope(self, nodes, state):
         nodes.scope_resolver.resolve.return_value = state["scope"]
 

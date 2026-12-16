@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from langgraph.graph.state import CompiledStateGraph
 from typer.testing import CliRunner
 
 from architera.cli import app
@@ -24,13 +25,11 @@ KEY = "synthetic-credential-for-tests"
 
 
 @pytest.fixture
-def offline(monkeypatch, workflow, nodes, analysis, roadmap, tmp_path):
+def offline(monkeypatch, workflow, nodes, tmp_path):
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     monkeypatch.setenv("LLM_MODEL", "example-model")
     monkeypatch.setenv("OPENAI_API_KEY", KEY)
     monkeypatch.setattr("architera.cli.create_llm", Mock())
-    nodes.analyzer.analyze.return_value = analysis
-    nodes.roadmap_generator.generate.return_value = roadmap
 
     def build(llm, checkpointer):
         instance = ScopedModernizationWorkflow.__new__(ScopedModernizationWorkflow)
@@ -61,20 +60,37 @@ def test_resume(offline, tmp_path, nodes, monkeypatch):
     assert "HTTP 503" in result.output, result.output
     assert "architera resume" in result.output, result.output
     directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
+    before = json.loads((directory / "run.json").read_bytes())
+    assert before["last_stage"] == "refine_ticket"
+    assert "permissions" in invoke("resume", str(directory)).output
+    nodes.refiner.refine.assert_called_once()
     monkeypatch.setenv("OPENAI_API_KEY", "rotated-offline-token")
     result = invoke("resume", str(directory), "--allow-source-access", "--debug")
     assert result.exit_code == 0, result.output
-    nodes.analyzer.analyze.assert_called_once()
-    nodes.roadmap_generator.generate.assert_called_once()
+    assert "stage=refine_ticket event=start" in result.output
+    assert "stage=investigate_ticket event=start" not in result.output
+    assert "Tickets are ready for human review." in result.output
+    assert "Global initiatives:" not in result.output
+    nodes.planner.generate.assert_called_once()
+    nodes.decomposer.decompose.assert_called_once()
     nodes.scope_resolver.resolve.assert_called_once()
     nodes.investigator.investigate.assert_called_once()
     assert nodes.refiner.refine.call_count == 2
     info = json.loads((directory / "run.json").read_bytes())
     assert info["execution_status"] == "completed"
     assert info["workflow"] == "scoped"
-    assert {"analysis.json", "roadmap.json", "scope.json", "tickets.json"} <= set(
+    assert info["compatibility"] == "scoped-2/sqlite-json-1"
+    assert info["human_approval_required"] is True
+    assert not {"analysis.json", "analysis.md", "roadmap.json", "roadmap.md"}.intersection(
         info["exported_files"]
     )
+    assert {
+        "scope.json",
+        "plan.json",
+        "draft_tickets.json",
+        "tickets.json",
+        "evaluation.json",
+    } <= set(info["exported_files"])
     assert invoke("resume", str(directory), "--allow-source-access").exit_code == 1
     for path in directory.iterdir():
         assert not path.stat().st_mode & 0o077
@@ -83,13 +99,91 @@ def test_resume(offline, tmp_path, nodes, monkeypatch):
 
 @pytest.fixture
 def failed(offline, tmp_path, nodes):
-    nodes.roadmap_generator.generate.side_effect = RuntimeError(KEY)
+    nodes.planner.generate.side_effect = RuntimeError(KEY)
     result = invoke(*offline)
     assert "architera resume" in result.output and KEY not in result.output
     directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
     assert all(KEY.encode() not in f.read_bytes() for f in directory.iterdir())
-    nodes.roadmap_generator.generate.side_effect = None
+    nodes.planner.generate.side_effect = None
     return directory
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("compatibility", "scoped-1/sqlite-json-1"),
+        ("compatibility", "strategic-1/sqlite-json-1"),
+        ("last_stage", "analyze"),
+        ("last_stage", "generate_roadmap"),
+    ],
+)
+def test_incompatible_scoped_metadata_is_read_only(failed, field, value, nodes):
+    path = failed / "run.json"
+    info = json.loads(path.read_bytes())
+    info[field] = value
+    path.write_text(json.dumps(info))
+    before = {p.name: p.read_bytes() for p in failed.iterdir()}
+    result = invoke("resume", str(failed), "--allow-source-access")
+    assert result.exit_code == 1 and "Incompatible workflow" in result.output
+    assert {p.name: p.read_bytes() for p in failed.iterdir()} == before
+    nodes.planner.generate.assert_called_once()
+
+
+def test_swapped_checkpoint_databases_cannot_resume(tmp_path, llm, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MODEL", "offline-model")
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    monkeypatch.setattr("architera.cli.create_llm", Mock(return_value=llm))
+    model = llm.with_structured_output.return_value.invoke
+    model.side_effect = TimeoutError()
+    (tmp_path / "sample.py").write_text("value = 1")
+    databases = []
+    for command in ("run", "roadmap"):
+        output = tmp_path / ".architera" / command
+        result = invoke(command, str(tmp_path), "-o", str(output))
+        assert result.exit_code == 1 and "architera resume" in result.output
+        databases.append(next(output.rglob("checkpoint.sqlite")))
+
+    scoped, strategic = databases
+    original = scoped.read_bytes()
+    scoped.write_bytes(strategic.read_bytes())
+    strategic.write_bytes(original)
+    for database in databases:
+        result = invoke("resume", str(database.parent))
+        assert result.exit_code == 1 and "checkpoint" in result.output
+        assert "event=start" not in result.output
+    assert model.call_count == 2
+
+
+@pytest.mark.parametrize("stage", ["analyze", "generate_roadmap"])
+def test_scoped_rejects_strategic_next_node(failed, stage, monkeypatch, nodes):
+    get_state = CompiledStateGraph.get_state
+
+    def wrong_next(graph, config):
+        return get_state(graph, config)._replace(next=(stage,))
+
+    monkeypatch.setattr(CompiledStateGraph, "get_state", wrong_next)
+    result = invoke("resume", str(failed), "--allow-source-access")
+    assert result.exit_code == 1 and "checkpoint" in result.output
+    nodes.planner.generate.assert_called_once()
+
+
+def test_resume_rejects_inconsistent_evidence(offline, tmp_path, nodes, monkeypatch):
+    nodes.refiner.refine.side_effect = TimeoutError()
+    assert "architera resume" in invoke(*offline).output
+    directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
+    get_state = CompiledStateGraph.get_state
+
+    def altered_evidence(graph, config):
+        saved = get_state(graph, config)
+        saved.values["investigations"]["T01"].evidence[0].content = "altered excerpt"
+        return saved
+
+    monkeypatch.setattr(CompiledStateGraph, "get_state", altered_evidence)
+    result = invoke("resume", str(directory), "--allow-source-access", "--debug")
+    assert result.exit_code == 1 and "checkpoint" in result.output
+    assert "altered excerpt" not in result.output
+    nodes.refiner.refine.assert_called_once()
 
 
 def test_consent_and_config(failed, monkeypatch, nodes):
@@ -107,7 +201,7 @@ def test_consent_and_config(failed, monkeypatch, nodes):
                 {"LLM_MODEL": "new", "LLM_PROVIDER": "anthropic", "LLM_TEMPERATURE": "0.4"}[field],
             )
             assert "original" in invoke("resume", str(failed), "--allow-source-access").output
-    nodes.roadmap_generator.generate.assert_called_once()
+    nodes.planner.generate.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -139,7 +233,7 @@ def test_invalid_resume(failed, tmp_path, nodes, damage):
         next(tmp_path.rglob("Screen.kt")).write_text("changed")
     result = invoke("resume", str(directory), "--allow-source-access", "--debug")
     assert result.exit_code == 1 and "architera resume" not in result.output
-    nodes.roadmap_generator.generate.assert_called_once()
+    nodes.planner.generate.assert_called_once()
 
 
 def test_lock(failed):
@@ -173,6 +267,14 @@ def test_export_retry_only(offline, tmp_path, nodes, monkeypatch):
     assert json.loads((directory / "run.json").read_bytes())["execution_status"] == "failed"
     result = invoke("resume", str(directory), "--allow-source-access")
     assert result.exit_code == 0, result.output
+    assert result.output.count("event=start") == 1
+    assert "stage=export_reports event=start" in result.output
+    nodes.scope_resolver.resolve.assert_called_once()
+    nodes.planner.generate.assert_called_once()
+    nodes.decomposer.decompose.assert_called_once()
+    nodes.investigator.investigate.assert_called_once()
+    nodes.refiner.refine.assert_called_once()
+    nodes.individual_evaluator.evaluate.assert_called_once()
     nodes.batch_evaluator.evaluate.assert_called_once()
     assert len(json.loads((directory / "tickets.json").read_bytes())["tickets"]) == 1
 
@@ -183,38 +285,41 @@ def test_interrupt_revision(offline, tmp_path, nodes):
         make_evaluation(),
     ]
     nodes.refiner.refine.side_effect = [make_refined(), KeyboardInterrupt(), make_refined()]
-    result = invoke(*offline)
+    result = invoke(*offline, "--max-revisions", "1")
     assert result.exit_code == 130, result.output
     directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
     metadata = directory / "run.json"
     assert json.loads(metadata.read_bytes())["execution_status"] == "interrupted"
     result = invoke("resume", str(directory), "--allow-source-access")
     assert result.exit_code == 0, result.output
-    assert json.loads(metadata.read_bytes())["revision_count"] == 1
+    info = json.loads(metadata.read_bytes())
+    assert info["revision_count"] == info["max_revisions"] == 1
+    (record,) = info["revision_history"]
+    assert record["ticket_id"] == "T01" and record["revision_number"] == 1
+    assert record["action"] == "revise_ticket" and record["evaluation_passed"] is True
+    assert nodes.refiner.refine.call_args.kwargs["feedback"] == [make_issue(action="revise_ticket")]
     nodes.investigator.investigate.assert_called_once()
 
 
-def test_process_death(offline, tmp_path, nodes):
+def test_process_death(offline, tmp_path, nodes, state):
     script = """
 import os,sys
-from pathlib import Path
 from unittest.mock import Mock
 import architera.cli as cli
-from architera.models.analysis.architecture import ArchitectureAnalysis
-from architera.workflow.graph import ArchitectureAnalyzer, RoadmapGenerator
+from architera.models.planning.scope import ResolvedScope
+from architera.workflow.graph import ScopeResolver, ScopedPlanner
 cli.create_llm=Mock()
-analysis=ArchitectureAnalysis.model_validate_json(Path(sys.argv[1]).read_bytes())
-ArchitectureAnalyzer.analyze=lambda *a,**kw: analysis
-RoadmapGenerator.generate=lambda *a,**kw: os._exit(77)
+scope=ResolvedScope.model_validate_json(sys.argv[1])
+ScopeResolver.resolve=lambda *a,**kw: scope
+ScopedPlanner.generate=lambda *a,**kw: os._exit(77)
 cli.app(args=sys.argv[2:])
 """
-    fixture = Path(__file__).parent / "fixtures" / "analysis.json"
     result = subprocess.run(
-        [sys.executable, "-c", script, str(fixture), *offline],
+        [sys.executable, "-c", script, state["scope"].model_dump_json(), *offline],
         cwd=tmp_path,
         env={
             "PATH": os.environ["PATH"],
-            "PYTHONPATH": str(fixture.parents[2] / "src"),
+            "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
             "LLM_PROVIDER": "openai",
             "LLM_MODEL": "example-model",
             "OPENAI_API_KEY": KEY,
@@ -225,7 +330,8 @@ cli.app(args=sys.argv[2:])
     directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
     result = invoke("resume", str(directory), "--allow-source-access")
     assert result.exit_code == 0, result.output
-    nodes.analyzer.analyze.assert_not_called()
+    nodes.scope_resolver.resolve.assert_not_called()
+    nodes.planner.generate.assert_called_once()
 
 
 def test_remote_restore(offline, tmp_path, monkeypatch, nodes):
@@ -247,13 +353,13 @@ def test_remote_restore(offline, tmp_path, monkeypatch, nodes):
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", url)
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     offline[1] = url
-    nodes.roadmap_generator.generate.side_effect = TimeoutError()
+    nodes.planner.generate.side_effect = TimeoutError()
     result = invoke(*offline)
     assert "architera resume" in result.output, result.output
     directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
     next(tmp_path.rglob("Screen.kt")).write_text("changed")
     git("commit", "-qam", "second")
-    nodes.roadmap_generator.generate.side_effect = None
+    nodes.planner.generate.side_effect = None
     result = invoke("resume", str(directory), "--allow-source-access", "--debug")
     assert result.exit_code == 0, result.output
     assert git("rev-parse", "HEAD") != revision
@@ -296,19 +402,19 @@ def test_checkpoint_init_failure(offline, tmp_path, monkeypatch, nodes):
     assert KEY not in result.output and "architera resume" not in result.output
     metadata = json.loads(next(tmp_path.rglob("run.json")).read_bytes())
     assert metadata["failure_category"] == "checkpoint" and metadata["execution_status"] == "failed"
-    nodes.analyzer.analyze.assert_not_called()
+    nodes.scope_resolver.resolve.assert_not_called()
 
 
 def test_structural_consent(offline, nodes, tmp_path):
-    nodes.analyzer.analyze.side_effect = TimeoutError()
+    nodes.scope_resolver.resolve.side_effect = TimeoutError()
     result = invoke(*offline, "--allow-structural-summary")
     assert "architera resume" in result.output, result.output
     directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
     assert "permissions" in invoke("resume", str(directory), "--allow-source-access").output
-    nodes.analyzer.analyze.side_effect = None
+    nodes.scope_resolver.resolve.side_effect = None
     result = invoke("resume", str(directory), "--allow-source-access", "--allow-structural-summary")
     assert result.exit_code == 0, result.output
-    assert nodes.analyzer.analyze.call_args.kwargs["allow_structural_summary"]
+    assert json.loads((directory / "run.json").read_bytes())["structural_summary_enabled"] is True
 
 
 def test_no_credentials_in_request(offline, tmp_path):

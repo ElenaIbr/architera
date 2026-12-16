@@ -59,7 +59,10 @@ class StrategicWorkflowNodes:
         # explicitly authorized by the user.
         analysis = self.analyzer.analyze(
             state["snapshot"],
-            allow_structural_summary=state.get("allow_structural_summary", False),
+            allow_structural_summary=state.get(
+                "allow_structural_summary",
+                False,
+            ),
         )
 
         # Return only the updated state fields.
@@ -80,18 +83,18 @@ class StrategicWorkflowNodes:
         return {"roadmap": roadmap}
 
 
-class ScopedWorkflowNodes(StrategicWorkflowNodes):
-    """Coordinate evidence-grounded scoped modernization.
+class ScopedWorkflowNodes:
+    """Coordinate independent, evidence-grounded scoped modernization.
 
-    Reuses strategic architecture analysis and roadmap generation,
-    extending them with scope resolution, iteration planning,
-    ticket generation, investigation, evaluation and revision.
+    Handles scope resolution, iteration planning, ticket generation,
+    source investigation, evaluation and targeted revision.
+
+    Previously generated strategic artifacts may provide additional
+    context but are not required for workflow execution.
     """
 
     def __init__(
         self,
-        analyzer: ArchitectureAnalyzer,
-        roadmap_generator: RoadmapGenerator,
         scope_resolver: ScopeResolver,
         planner: ScopedPlanner,
         decomposer: TicketDecomposer,
@@ -100,14 +103,7 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
         individual_evaluator: IndividualTicketEvaluator,
         batch_evaluator: BatchEvaluator,
     ) -> None:
-
-        # Initialize the shared strategic components.
-        super().__init__(
-            analyzer=analyzer,
-            roadmap_generator=roadmap_generator,
-        )
-
-        # Initialize components specific to scoped modernization.
+        # Initialize only the components required for scoped modernization.
         self.scope_resolver = scope_resolver
         self.planner = planner
         self.decomposer = decomposer
@@ -120,13 +116,18 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
         self,
         state: ScopedWorkflowState,
     ) -> dict[str, Any]:
-        """Resolve the boundaries of the current iteration."""
+        """Resolve the boundaries of the current iteration.
+
+        Repository evidence and the modernization request
+        are sufficient to perform scope resolution.
+        Strategic artifacts provide optional guidance.
+        """
 
         scope = self.scope_resolver.resolve(
             snapshot=state["snapshot"],
             request=state["request"],
-            analysis=state["analysis"],
-            roadmap=state["roadmap"],
+            analysis=state.get("analysis"),
+            roadmap=state.get("roadmap"),
         )
 
         # Stop further planning when the requested modernization
@@ -135,7 +136,7 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
             return {
                 "scope": scope,
                 "status": "unresolved_scope",
-                "termination_reason": ("Unable to resolve modernization scope."),
+                "termination_reason": "Unable to resolve modernization scope.",
             }
 
         return {"scope": scope}
@@ -149,9 +150,9 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
         plan = self.planner.generate(
             snapshot=state["snapshot"],
             request=state["request"],
-            analysis=state["analysis"],
-            roadmap=state["roadmap"],
             scope=state["scope"],
+            analysis=state.get("analysis"),
+            roadmap=state.get("roadmap"),
         )
 
         # A valid modernization plan may contain no actionable changes.
@@ -160,7 +161,7 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
             return {
                 "plan": plan,
                 "status": "no_actionable_changes",
-                "termination_reason": ("No actionable scoped changes were identified."),
+                "termination_reason": "No actionable scoped changes were identified.",
             }
 
         return {"plan": plan}
@@ -174,10 +175,10 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
         batch = self.decomposer.decompose(
             snapshot=state["snapshot"],
             request=state["request"],
-            analysis=state["analysis"],
-            roadmap=state["roadmap"],
             scope=state["scope"],
             plan=state["plan"],
+            analysis=state.get("analysis"),
+            roadmap=state.get("roadmap"),
         )
 
         # Build a dependency graph where each ticket is associated
@@ -531,7 +532,7 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
         if not blocking_issues:
             return {
                 "status": "human_review_required",
-                "termination_reason": ("Evaluation failed without actionable feedback."),
+                "termination_reason": "Evaluation failed without actionable feedback.",
             }
 
         # Check whether the reported problems can be addressed
@@ -559,7 +560,7 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
         if any(issue.action == "human_review" for issue in blocking_issues):
             return {
                 "status": "human_review_required",
-                "termination_reason": ("Evaluation requires an engineering decision."),
+                "termination_reason": "Evaluation requires an engineering decision.",
             }
 
         # Prevent unbounded evaluation and revision cycles.
@@ -611,7 +612,7 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
         # Associate each targeted ticket with its relevant feedback.
         for ticket_id in targeted_ids:
             feedback[ticket_id] = [
-                issue for issue in issues if (not issue.ticket_ids or ticket_id in issue.ticket_ids)
+                issue for issue in issues if not issue.ticket_ids or ticket_id in issue.ticket_ids
             ]
 
         pending_ids = set(state["pending_ticket_ids"]) | targeted_ids
@@ -683,10 +684,11 @@ class ScopedWorkflowNodes(StrategicWorkflowNodes):
 
         # Evaluate relationships, dependencies and consistency
         # across the entire modernization iteration.
+        # A global roadmap is optional advisory context.
         result = self.batch_evaluator.evaluate(
             request=state["request"],
             scope=state["scope"],
-            roadmap=state["roadmap"],
+            roadmap=state.get("roadmap"),
             plan=state["plan"],
             draft_batch=draft_batch,
             batch=batch,

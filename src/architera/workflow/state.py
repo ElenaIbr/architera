@@ -56,34 +56,40 @@ class RevisionRecord(TypedDict):
     new_evidence: bool | None
 
 
-class StrategicWorkflowState(TypedDict):
-    """State for architecture analysis and strategic modernization.
+class RepositoryWorkflowState(TypedDict):
+    """Common repository information shared by modernization workflows."""
 
-    Contains repository information and the results required
-    to generate a global modernization roadmap.
+    # Deterministic repository snapshot collected before execution.
 
+    snapshot: RepositorySnapshot
+
+    # Explicit permission to transmit repository-wide
+    # structural summaries to the configured LLM.
+
+    allow_structural_summary: bool
+
+
+class StrategicWorkflowState(RepositoryWorkflowState):
+    """State for repository-wide strategic modernization.
+
+    Contains architecture assessment and roadmap results.
     Does not contain scoped planning, ticket processing,
     investigation or revision state.
     """
 
-    # Repository information and data transmission permissions.
-
-    snapshot: RepositorySnapshot
-    allow_structural_summary: bool
-
-    # Results populated during strategic workflow execution.
+    # Strategic artifacts generated during workflow execution.
     # These keys do not exist before their corresponding nodes complete.
 
     analysis: NotRequired[ArchitectureAnalysis]
     roadmap: NotRequired[ModernizationRoadmap]
 
 
-class ScopedWorkflowState(StrategicWorkflowState):
-    """State for scoped, evidence-grounded modernization.
+class ScopedWorkflowState(RepositoryWorkflowState):
+    """State for independent, evidence-grounded scoped modernization.
 
-    Extends the strategic workflow state with feature-specific
-    planning, source investigation, ticket generation,
-    evaluation and revision management.
+    Supports focused planning, source investigation,
+    ticket generation, evaluation and revision management
+    without requiring a strategic modernization workflow.
     """
 
     # Repository access and user modernization request.
@@ -91,6 +97,13 @@ class ScopedWorkflowState(StrategicWorkflowState):
     repository_root: Path
     request: ModernizationRequest
     allow_source_access: bool
+
+    # Optional strategic context.
+    # Previously generated architecture assessments and roadmaps
+    # may provide additional guidance but are not required.
+
+    analysis: NotRequired[ArchitectureAnalysis]
+    roadmap: NotRequired[ModernizationRoadmap]
 
     # Scoped iteration planning.
     # Populated progressively by the planning nodes.
