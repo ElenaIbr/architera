@@ -23,7 +23,7 @@ from architera.planning.resolver import ScopeResolver
 from architera.roadmap.generator import RoadmapGenerator
 from architera.ticket.decomposer import TicketDecomposer
 from architera.ticket.questions import investigation_barrier
-from architera.ticket.refiner import TicketRefiner
+from architera.ticket.refiner import RefinementFailure, TicketRefiner
 from architera.workflow.state import (
     RevisionAction,
     RevisionRecord,
@@ -374,7 +374,7 @@ class ScopedWorkflowNodes:
                 previous_ticket=state["refined_tickets"].get(ticket.id),
             )
 
-        except OutputParserException:
+        except OutputParserException as error:
             # Preserve the remaining workflow if a structured
             # ticket response cannot be parsed or validated.
             investigation = state["investigations"][ticket.id]
@@ -409,6 +409,8 @@ class ScopedWorkflowNodes:
 
                 specification.status = "blocked"
                 specification.blockers = [reason]
+                if isinstance(error, RefinementFailure):
+                    specification.blockers.extend(error.reasons)
 
                 refined = RefinedTicket(
                     draft=ticket,

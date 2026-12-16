@@ -21,7 +21,7 @@ from test_scoped_workflow_nodes import (
 )
 from test_scoped_workflow_nodes import nodes as nodes
 from test_scoped_workflow_nodes import state as state
-from test_ticket_refiner import make_investigation
+from test_ticket_refiner import make_investigation, make_specification
 
 
 @pytest.fixture
@@ -704,6 +704,54 @@ def test_invalid_refinement_does_not_discard_independent_ticket(workflow, nodes,
     assert "synthetic" not in first_spec.model_dump_json()
     assert result["individual_evaluations"]["T02"].passed
     assert result["refined_batch"].ticket_count == 2
+
+
+@pytest.mark.parametrize("parser_failure", [False, True])
+def test_blocked_reports_preserve_findings_and_safe_reasons(
+    workflow, nodes, state, tmp_path, snapshot, parser_failure
+):
+    import json
+
+    from langchain_core.exceptions import OutputParserException
+
+    from architera.export.scoped_exporter import ScopedReportExporter
+    from architera.ticket.refiner import TicketRefiner
+
+    state["snapshot"] = snapshot
+    model = Mock()
+    nodes.refiner = TicketRefiner(llm=model)
+    invoke = model.with_structured_output.return_value.invoke
+    if parser_failure:
+        invoke.side_effect = OutputParserException("private-response")
+        reasons = ["Invalid structured ticket specification."]
+    else:
+        invoke.return_value = make_specification(
+            affected_files=["../private-path"],
+            evidence_ids=["private-id"],
+            current_behavior="private-response",
+        )
+        reasons = [
+            "Affected file is outside permitted scope.",
+            "Affected file was not observed.",
+            "Specification references unknown evidence.",
+        ]
+
+    result = run_workflow(workflow, state)
+    assert invoke.call_count == 3
+    ScopedReportExporter().export(result, tmp_path)
+    report = json.loads((tmp_path / "tickets.json").read_text())
+    ticket = report["tickets"][0]
+    spec = ticket["specification"]
+    assert ticket["review_status"] == spec["status"] == "blocked"
+    assert not spec["implementation_steps"] and not spec["affected_files"]
+    assert spec["evidence_ids"] == ["EV-0001"]
+    assert "The source declares ScreenState." in spec["current_behavior"]
+    assert set(reasons) <= set(spec["blockers"])
+    for filename in ("tickets.json", "tickets.md"):
+        text = (tmp_path / filename).read_text()
+        assert "The source declares ScreenState." in text and "EV-0001" in text
+        assert all(reason in text for reason in reasons)
+        assert "private-" not in text and "val state = ScreenState()" not in text
 
 
 def test_rejected_revision_retains_prior_steps_and_unresolved_feedback(workflow, nodes, state):

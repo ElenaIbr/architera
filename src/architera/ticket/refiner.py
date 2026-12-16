@@ -1,6 +1,7 @@
 """LLM-powered evidence-grounded ticket refinement."""
 
 import json
+import re
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -23,6 +24,51 @@ from architera.models.ticket.refined import (
 )
 from architera.prompts.loader import load_prompt
 from architera.ticket.refinement_validator import RefinementValidator
+
+
+class RefinementFailure(OutputParserException):
+    """Expose only fixed reasons, never rejected model values or parser output."""
+
+    def __init__(self, errors: list[str]) -> None:
+        # These validator messages can append untrusted paths, IDs or constraints.
+        labels = (
+            "Invalid structured ticket specification",
+            "Specification references unknown evidence",
+            "Affected file is outside permitted scope",
+            "Affected file was not observed",
+            "Specification omits required constraints",
+            "Specification omits required exclusions",
+            "Specification contains duplicate affected files",
+            "A ready ticket cannot contain blockers",
+            "A ready ticket cannot contain unresolved questions",
+            "A ready implementation or testing ticket requires implementation steps",
+        )
+        reasons = {
+            **{label: label + "." for label in labels},
+            "Specification contains an empty ": "Required specification text is empty.",
+            "Snapshot reports ": "Build versions conflict with the repository snapshot.",
+            "A ready ticket requires ": "Required readiness information is missing.",
+            "Implementation and testing tickets require ": "Investigation is incomplete.",
+            "These tickets must not ": "Implementation steps are not allowed for this status.",
+            "Investigation tickets must not ": "Investigation tickets cannot prescribe changes.",
+            "A blocked ticket must ": "The blocked ticket lacks a blocker.",
+            "A ticket requiring investigation ": "The ticket lacks an open question.",
+        }
+        self.reasons = [
+            reason
+            for prefix, reason in reasons.items()
+            if any(error.startswith(prefix) for error in errors)
+        ]
+        self.reasons.extend(
+            error
+            for error in errors
+            if re.fullmatch(
+                r"Implementation step [0-9]+ (?:is blank|references unknown evidence|"
+                r"references evidence missing from the specification)\.",
+                error,
+            )
+        )
+        super().__init__(" ".join(["Ticket refinement validation failed.", *self.reasons]))
 
 
 class TicketRefiner:
@@ -141,9 +187,7 @@ class TicketRefiner:
                 previous_output = result.model_dump_json()
 
             if attempt >= self.max_corrections:
-                raise OutputParserException(
-                    "Ticket refinement validation failed: " + "; ".join(errors)
-                )
+                raise RefinementFailure(errors)
 
             correction_context = (
                 "\n\n<previous_specification>\n"
@@ -260,10 +304,16 @@ class TicketRefiner:
         scope: ResolvedScope,
     ) -> TicketSpecification:
         """Return a conservative specification without invoking the LLM."""
+        findings = investigation.assessment.findings
+        observations = [
+            f"{finding.description} {finding.relevance} ({', '.join(finding.evidence_ids)})"
+            for finding in findings
+        ]
         return TicketSpecification(
             status="needs_investigation",
             description=ticket.objective,
-            current_behavior=("Current implementation could not be verified."),
+            current_behavior="\n".join(observations)
+            or "Current implementation could not be verified.",
             expected_behavior=ticket.expected_outcome,
             scope=[ticket.objective],
             implementation_steps=[],
@@ -273,7 +323,7 @@ class TicketRefiner:
             testing_requirements=[],
             constraints=sorted(set(ticket.constraints) | set(scope.constraints)),
             out_of_scope=sorted(set(ticket.out_of_scope) | set(scope.out_of_scope)),
-            evidence_ids=[],
+            evidence_ids=[item.id for item in investigation.evidence],
             assumptions=list(ticket.assumptions),
             risks=[
                 *ticket.risks,
