@@ -19,7 +19,10 @@ from architera.planning.resolver import ScopeResolver
 from architera.roadmap.generator import RoadmapGenerator
 from architera.ticket.decomposer import TicketDecomposer
 from architera.ticket.refiner import TicketRefiner
-from architera.workflow.nodes import ScopedWorkflowNodes
+from architera.workflow.nodes import (
+    ScopedWorkflowNodes,
+    StrategicWorkflowNodes,
+)
 from architera.workflow.progress import progress
 from architera.workflow.routing import (
     route_after_batch_evaluation,
@@ -30,7 +33,10 @@ from architera.workflow.routing import (
     route_after_scope,
     route_after_ticket_selection,
 )
-from architera.workflow.state import ScopedWorkflowState
+from architera.workflow.state import (
+    ScopedWorkflowState,
+    StrategicWorkflowState,
+)
 
 
 def build_scoped_workflow(
@@ -146,6 +152,75 @@ def build_scoped_workflow(
     builder.add_edge("finalize", END)
 
     return builder.compile(checkpointer=checkpointer)
+
+
+def build_strategic_workflow(
+    nodes: StrategicWorkflowNodes,
+    checkpointer: BaseCheckpointSaver | None = None,
+) -> CompiledStateGraph:
+    """Build the strategic architecture modernization graph."""
+
+    builder = StateGraph(StrategicWorkflowState)
+
+    # Register strategic workflow nodes.
+    builder.add_node("analyze", progress(nodes.analyze))
+    builder.add_node("generate_roadmap", progress(nodes.generate_roadmap))
+
+    # Execute architecture analysis before roadmap generation.
+    builder.add_edge(START, "analyze")
+    builder.add_edge("analyze", "generate_roadmap")
+    builder.add_edge("generate_roadmap", END)
+
+    return builder.compile(checkpointer=checkpointer)
+
+
+class StrategicModernizationWorkflow:
+    """Execute repository-wide strategic modernization."""
+
+    def __init__(
+        self,
+        llm: BaseChatModel | None = None,
+        *,
+        checkpointer: BaseCheckpointSaver | None = None,
+    ) -> None:
+        # Use the provided LLM or create one from runtime configuration.
+        self.llm = llm if llm is not None else create_llm()
+
+        # Initialize only the components required for strategic planning.
+        self.nodes = StrategicWorkflowNodes(
+            analyzer=ArchitectureAnalyzer(llm=self.llm),
+            roadmap_generator=RoadmapGenerator(llm=self.llm),
+        )
+
+        self.graph = build_strategic_workflow(
+            self.nodes,
+            checkpointer,
+        )
+
+    def run(
+        self,
+        snapshot: RepositorySnapshot,
+        *,
+        allow_structural_summary: bool = False,
+        thread_id: str | None = None,
+    ) -> StrategicWorkflowState:
+        """Analyze architecture and generate a global modernization roadmap."""
+
+        # Initialize the workflow with deterministic repository data
+        # and explicit data transmission permissions.
+        initial_state: StrategicWorkflowState = {
+            "snapshot": snapshot,
+            "allow_structural_summary": allow_structural_summary,
+        }
+
+        # Associate execution with a persistent checkpoint when requested.
+        config = {"configurable": {"thread_id": thread_id}} if thread_id else None
+
+        return self.graph.invoke(
+            initial_state,
+            config=config,
+            durability="sync" if thread_id else None,
+        )
 
 
 class ScopedModernizationWorkflow:

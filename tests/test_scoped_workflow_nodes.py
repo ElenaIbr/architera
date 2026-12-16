@@ -7,6 +7,8 @@ import pytest
 from architera.models.evaluation.scoped import BatchEvaluationResult
 from architera.models.planning.request import ModernizationRequest
 from architera.workflow.nodes import ScopedWorkflowNodes
+from architera.workflow.progress import progress
+from architera.workflow.state import StrategicWorkflowState
 from test_codebase_tools import make_snapshot, write_file
 from test_draft_ticket_models import make_batch
 from test_investigation import SOURCE_FILE, make_ticket
@@ -93,6 +95,29 @@ def make_batch_evaluation(**overrides):
     data.update(overrides)
 
     return BatchEvaluationResult(**data)
+
+
+@pytest.mark.parametrize("allow_summary", [False, True])
+def test_shared_progress_with_strategic_state(
+    nodes, snapshot, analysis, roadmap, caplog, allow_summary
+):
+    state: StrategicWorkflowState = {
+        "snapshot": snapshot,
+        "allow_structural_summary": allow_summary,
+    }
+    nodes.analyzer.analyze.return_value = analysis
+    nodes.roadmap_generator.generate.return_value = roadmap
+    caplog.set_level("INFO", logger="architera.workflow.progress")
+
+    update = progress(nodes.analyze)(state)
+    assert update == {"analysis": analysis}
+    nodes.analyzer.analyze.assert_called_once_with(snapshot, allow_structural_summary=allow_summary)
+    assert progress(nodes.generate_roadmap)({**state, **update}) == {"roadmap": roadmap}
+    nodes.roadmap_generator.generate.assert_called_once_with(snapshot=snapshot, analysis=analysis)
+    for name in ("analyze", "generate_roadmap"):
+        assert f"stage={name} event=start" in caplog.text
+        assert f"stage={name} event=complete" in caplog.text
+    assert "ticket_id" not in caplog.text
 
 
 class TestPlanningNodes:

@@ -65,9 +65,16 @@ def test_resume(offline, tmp_path, nodes, monkeypatch):
     result = invoke("resume", str(directory), "--allow-source-access", "--debug")
     assert result.exit_code == 0, result.output
     nodes.analyzer.analyze.assert_called_once()
+    nodes.roadmap_generator.generate.assert_called_once()
+    nodes.scope_resolver.resolve.assert_called_once()
     nodes.investigator.investigate.assert_called_once()
     assert nodes.refiner.refine.call_count == 2
-    assert json.loads((directory / "run.json").read_bytes())["execution_status"] == "completed"
+    info = json.loads((directory / "run.json").read_bytes())
+    assert info["execution_status"] == "completed"
+    assert info["workflow"] == "scoped"
+    assert {"analysis.json", "roadmap.json", "scope.json", "tickets.json"} <= set(
+        info["exported_files"]
+    )
     assert invoke("resume", str(directory), "--allow-source-access").exit_code == 1
     for path in directory.iterdir():
         assert not path.stat().st_mode & 0o077
@@ -156,7 +163,10 @@ def test_isolated_runs_and_manual_review(offline, tmp_path):
 
 def test_export_retry_only(offline, tmp_path, nodes, monkeypatch):
     with monkeypatch.context() as patch:
-        patch.setattr("architera.export.scoped_exporter.atomic_write", Mock(side_effect=OSError()))
+        patch.setattr(
+            "architera.export.strategic_exporter.atomic_write",
+            Mock(side_effect=OSError()),
+        )
         result = invoke(*offline)
         assert "architera resume" in result.output, result.output
     directory = next(tmp_path.rglob("checkpoint.sqlite")).parent

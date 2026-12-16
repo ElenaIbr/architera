@@ -1,93 +1,39 @@
 """Export scoped modernization workflow artifacts."""
 
-import json
 from datetime import UTC, datetime
 from graphlib import TopologicalSorter
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 
-from pydantic import BaseModel
-
-from architera.export.json_exporter import JsonExporter
-from architera.export.markdown_exporter import MarkdownExporter
-from architera.workflow.checkpoint import atomic_write, guard
+from architera.export.strategic_exporter import StrategicReportExporter
 from architera.workflow.state import ScopedWorkflowState
 
 
-class ScopedReportExporter:
-    """Export available artifacts from a scoped modernization run."""
+class ScopedReportExporter(StrategicReportExporter):
+    """Export scoped modernization and engineering ticket reports.
 
-    def __init__(
-        self,
-        json_exporter: JsonExporter | None = None,
-        markdown_exporter: MarkdownExporter | None = None,
-    ) -> None:
-        self.json_exporter = json_exporter if json_exporter is not None else JsonExporter()
+    Reuses strategic report generation, JSON and Markdown rendering,
+    and atomic publication from StrategicReportExporter.
 
-        self.markdown_exporter = (
-            markdown_exporter if markdown_exporter is not None else MarkdownExporter()
-        )
+    Extends the exported artifacts with scoped planning,
+    investigation, ticket refinement, evaluation and revision history.
+    """
 
-    def export(
+    def _export_reports(
         self,
         state: ScopedWorkflowState,
         output_dir: Path,
-        *,
-        recovery: dict | None = None,
-        keys: tuple[bytes, ...] = (),
     ) -> list[Path]:
-        """Publish the completion marker only after all reports are durable."""
-        if recovery is not None:
-            with TemporaryDirectory(dir=output_dir.parent) as temp:
-                staged = self.export(state, Path(temp))
-                metadata = json.loads((Path(temp) / "run.json").read_bytes())
-                for path in staged:
-                    if path.name not in {"snapshot.json", "run.json"}:
-                        atomic_write(output_dir / path.name, guard(path.read_bytes(), keys))
-                data = json.dumps({**recovery, **metadata}, indent=2).encode()
-                atomic_write(output_dir / "run.json", guard(data, keys))
-                return [output_dir / path.name for path in staged]
+        """Export strategic and scoped modernization artifacts."""
 
-        output_dir.mkdir(parents=True, exist_ok=True)
-
-        exported: list[Path] = []
-
-        exported.append(
-            self.json_exporter.export_model(
-                state["snapshot"],
-                output_dir / "snapshot.json",
-            )
+        # Reuse repository-level report generation:
+        # snapshot, architecture analysis and global roadmap.
+        exported = super()._export_reports(
+            state,
+            output_dir,
         )
 
-        analysis = state.get("analysis")
-
-        if analysis is not None:
-            exported.append(
-                self.json_exporter.export_model(
-                    analysis,
-                    output_dir / "analysis.json",
-                )
-            )
-
-            exported.append(
-                self.markdown_exporter.export_analysis(
-                    analysis,
-                    output_dir / "analysis.md",
-                )
-            )
-
-        roadmap = state.get("roadmap")
-
-        if roadmap is not None:
-            self._export_artifact(
-                exported,
-                output_dir,
-                "roadmap",
-                "Modernization Roadmap",
-                roadmap,
-            )
-
+        # Export the resolved modernization scope.
         scope = state.get("scope")
 
         if scope is not None:
@@ -99,6 +45,7 @@ class ScopedReportExporter:
                 scope,
             )
 
+        # Export the scoped modernization plan.
         plan = state.get("plan")
 
         if plan is not None:
@@ -110,6 +57,7 @@ class ScopedReportExporter:
                 plan,
             )
 
+        # Export initial engineering tickets generated from the plan.
         draft_batch = state.get("draft_batch")
 
         if draft_batch is not None:
@@ -121,6 +69,7 @@ class ScopedReportExporter:
                 draft_batch,
             )
 
+        # Export investigation results without raw source snippets.
         investigations = state["investigations"]
 
         if investigations:
@@ -134,7 +83,7 @@ class ScopedReportExporter:
                             },
                         },
                     )
-                    for investigation in (investigations.values())
+                    for investigation in investigations.values()
                 ],
                 "raw_evidence_content_included": False,
             }
@@ -147,6 +96,8 @@ class ScopedReportExporter:
                 investigation_data,
             )
 
+        # Export refined engineering tickets.
+        # Incomplete and blocked tickets are preserved for review.
         if state["refined_tickets"]:
             self._export_artifact(
                 exported,
@@ -156,6 +107,7 @@ class ScopedReportExporter:
                 self._build_ticket_data(state),
             )
 
+        # Export individual and batch evaluation results.
         if state["individual_evaluations"] or state.get("batch_evaluation") is not None:
             self._export_artifact(
                 exported,
@@ -165,35 +117,33 @@ class ScopedReportExporter:
                 self._build_evaluation_data(state),
             )
 
-        metadata = self._build_metadata(state)
-
-        metadata["exported_files"] = [path.name for path in exported] + ["run.json"]
-
-        exported.append(
-            self.json_exporter.export_data(
-                metadata,
-                output_dir / "run.json",
-            )
-        )
-
         return exported
 
     @staticmethod
     def _build_ticket_data(
         state: ScopedWorkflowState,
     ) -> dict[str, Any]:
-        """Build a report without presenting partial results as final."""
+        """Build a ticket report without presenting partial results as final."""
+
         batch = state.get("refined_batch")
+
         evaluations = state["individual_evaluations"]
+
         pending_revisions = state["revision_actions"]
 
         tickets = []
+
+        # Identify tickets that are incomplete, unevaluated,
+        # or have failed individual evaluation.
         unresolved = {
             key
             for key, item in state["refined_tickets"].items()
-            if not item.is_ready or key not in evaluations or not evaluations[key].passed
+            if (not item.is_ready or key not in evaluations or not evaluations[key].passed)
         }
+
+        # Include tickets affected by blocking batch-level issues.
         evaluation = state.get("batch_evaluation")
+
         if evaluation:
             unresolved.update(
                 key
@@ -201,25 +151,42 @@ class ScopedReportExporter:
                 if issue.severity == "error"
                 for key in issue.ticket_ids
             )
+
+        # Build dependencies between all currently refined tickets.
         dependencies = {key: item.dependencies for key, item in state["refined_tickets"].items()}
+
+        # Tickets awaiting revision cannot be considered ready.
         unresolved.update(pending_revisions)
+
+        # Propagate unresolved prerequisite status to dependent tickets.
         for key in TopologicalSorter(dependencies).static_order():
             if key not in dependencies or unresolved.intersection(dependencies[key]):
                 unresolved.add(key)
+
+        # Build the exported representation of every refined ticket.
         for ticket_id, ticket in state["refined_tickets"].items():
             data = ticket.model_dump(mode="json")
+
             evaluation = evaluations.get(ticket_id)
 
             data["evaluation_passed"] = evaluation.passed if evaluation is not None else None
 
             data["revision_pending"] = ticket_id in pending_revisions
+
+            # Identify unresolved dependencies that block this ticket.
             data["blocked_by"] = sorted(set(ticket.dependencies) & unresolved)
+
+            # Determine the ticket's review status using specification
+            # readiness, evaluation results and dependency integrity.
             if data["blocked_by"]:
                 data["review_status"] = "blocked"
+
             elif not ticket.is_ready:
                 data["review_status"] = ticket.specification.status
+
             elif ticket_id in unresolved:
                 data["review_status"] = "needs_review"
+
             else:
                 data["review_status"] = "ready_for_review"
 
@@ -232,6 +199,7 @@ class ScopedReportExporter:
             "ticket_count": len(tickets),
             "tickets": tickets,
             "pending_ticket_ids": state["pending_ticket_ids"],
+            # Generated tickets always require an engineering decision.
             "human_approval_required": True,
         }
 
@@ -240,8 +208,11 @@ class ScopedReportExporter:
         state: ScopedWorkflowState,
     ) -> dict[str, Any]:
         """Serialize individual and batch evaluation results."""
+
         individual_results = []
 
+        # Export individual ticket evaluation results,
+        # including computed quality metrics.
         for evaluation in state["individual_evaluations"].values():
             data = evaluation.model_dump(mode="json")
 
@@ -256,9 +227,12 @@ class ScopedReportExporter:
             individual_results.append(data)
 
         batch = state.get("batch_evaluation")
+
         batch_data = None
 
         if batch is not None:
+            # Individual evaluations are already exported separately.
+            # Exclude them from the batch representation to avoid duplication.
             batch_data = batch.model_dump(
                 mode="json",
                 exclude={"ticket_evaluations"},
@@ -278,9 +252,12 @@ class ScopedReportExporter:
             "passed": (batch.passed if batch is not None else None),
             "individual_evaluations": individual_results,
             "batch_evaluation": batch_data,
-            "revision_history": state.get("revision_history", []),
+            "revision_history": state.get(
+                "revision_history",
+                [],
+            ),
             "termination_reason": state.get("termination_reason"),
-            "pending_revision_actions": (state["revision_actions"]),
+            "pending_revision_actions": state["revision_actions"],
             "pending_revision_feedback": {
                 ticket_id: [issue.model_dump(mode="json") for issue in issues]
                 for ticket_id, issues in (state["revision_feedback"].items())
@@ -292,9 +269,12 @@ class ScopedReportExporter:
     def _build_metadata(
         state: ScopedWorkflowState,
     ) -> dict[str, Any]:
-        """Build metadata without local paths or source snippets."""
+        """Build scoped workflow metadata without local paths or source snippets."""
+
         snapshot = state["snapshot"]
+
         draft_batch = state.get("draft_batch")
+
         evaluation = state.get("batch_evaluation")
 
         return {
@@ -304,136 +284,29 @@ class ScopedReportExporter:
             "exported_at": datetime.now(UTC).isoformat(),
             "commit_sha": (snapshot.git.commit_sha if snapshot.git is not None else None),
             "status": state["status"],
-            "termination_reason": (state["termination_reason"]),
+            "termination_reason": state["termination_reason"],
+            # Preserve the original modernization request.
             "request": state["request"].model_dump(mode="json"),
+            # Record the permissions used by the current execution.
             "source_access_enabled": state["allow_source_access"],
-            "structural_summary_enabled": state.get("allow_structural_summary", False),
+            "structural_summary_enabled": state.get(
+                "allow_structural_summary",
+                False,
+            ),
+            # Revision execution information.
             "revision_count": state["revision_count"],
-            "revision_history": state.get("revision_history", []),
+            "revision_history": state.get(
+                "revision_history",
+                [],
+            ),
             "max_revisions": state["max_revisions"],
+            # Ticket processing metrics.
             "draft_ticket_count": (draft_batch.ticket_count if draft_batch is not None else 0),
             "ticket_count": len(state["refined_tickets"]),
             "investigated_ticket_count": len(state["investigations"]),
             "evaluated_ticket_count": len(state["individual_evaluations"]),
             "evaluation_passed": (evaluation.passed if evaluation is not None else None),
-            "pending_ticket_ids": (state["pending_ticket_ids"]),
+            "pending_ticket_ids": state["pending_ticket_ids"],
             "human_approval_required": True,
             "raw_evidence_content_included": False,
         }
-
-    def _export_artifact(
-        self,
-        exported: list[Path],
-        output_dir: Path,
-        filename: str,
-        title: str,
-        artifact: BaseModel | dict[str, Any],
-    ) -> None:
-        """Export a structured artifact as JSON and Markdown."""
-        data = artifact.model_dump(mode="json") if isinstance(artifact, BaseModel) else artifact
-
-        exported.append(
-            self.json_exporter.export_data(
-                data,
-                output_dir / f"{filename}.json",
-            )
-        )
-
-        lines = [
-            f"# {title}",
-            "",
-            *self._render_mapping(data),
-        ]
-
-        destination = output_dir / f"{filename}.md"
-
-        destination.write_text(
-            "\n".join(lines).rstrip() + "\n",
-            encoding="utf-8",
-        )
-
-        exported.append(destination)
-
-    @classmethod
-    def _render_mapping(
-        cls,
-        data: dict[str, Any],
-        level: int = 2,
-    ) -> list[str]:
-        """Render nested structured data as readable Markdown."""
-        lines: list[str] = []
-        heading = "#" * min(level, 6)
-
-        for key, value in data.items():
-            label = key.replace("_", " ").capitalize()
-
-            lines.extend(
-                [
-                    f"{heading} {label}",
-                    "",
-                ]
-            )
-
-            lines.extend(
-                cls._render_value(
-                    value,
-                    level + 1,
-                )
-            )
-
-            lines.append("")
-
-        return lines
-
-    @classmethod
-    def _render_value(
-        cls,
-        value: Any,
-        level: int,
-    ) -> list[str]:
-        """Render a structured value recursively."""
-        if value is None:
-            return ["Not available."]
-
-        if isinstance(value, dict):
-            if not value:
-                return ["None."]
-
-            return cls._render_mapping(value, level)
-
-        if isinstance(value, list):
-            if not value:
-                return ["None."]
-
-            lines: list[str] = []
-
-            for index, item in enumerate(value, start=1):
-                if isinstance(item, dict):
-                    label = (
-                        item.get("id") or item.get("ticket_id") or item.get("path") or str(index)
-                    )
-
-                    heading = "#" * min(level, 6)
-
-                    lines.extend(
-                        [
-                            f"{heading} {label}",
-                            "",
-                        ]
-                    )
-
-                    lines.extend(
-                        cls._render_mapping(
-                            item,
-                            level + 1,
-                        )
-                    )
-                else:
-                    lines.append(f"- {item}")
-
-            return lines
-
-        if isinstance(value, bool):
-            return ["Yes" if value else "No"]
-
-        return [str(value)]

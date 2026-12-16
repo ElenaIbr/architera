@@ -1,4 +1,4 @@
-"""Shared state for modernization workflows."""
+"""Shared state for strategic and scoped modernization workflows."""
 
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
@@ -19,6 +19,7 @@ from architera.models.ticket.draft_batch import DraftTicketBatch
 from architera.models.ticket.refined import RefinedTicket
 from architera.models.ticket.refined_batch import RefinedTicketBatch
 
+# Possible lifecycle states of a scoped modernization workflow.
 ScopedWorkflowStatus = Literal[
     "running",
     "unresolved_scope",
@@ -30,6 +31,7 @@ ScopedWorkflowStatus = Literal[
 ]
 
 
+# Supported actions when a ticket requires additional work.
 RevisionAction = Literal[
     "reinvestigate",
     "revise_ticket",
@@ -37,7 +39,11 @@ RevisionAction = Literal[
 
 
 class RevisionRecord(TypedDict):
-    """One budgeted attempt, without model text or source content."""
+    """Record a single revision attempt and its evaluation results.
+
+    Stores revision metadata without raw model responses
+    or repository source content.
+    """
 
     ticket_id: str
     revision_number: int
@@ -50,54 +56,83 @@ class RevisionRecord(TypedDict):
     new_evidence: bool | None
 
 
-class ScopedWorkflowState(TypedDict):
-    """Shared state for scoped agentic modernization."""
+class StrategicWorkflowState(TypedDict):
+    """State for architecture analysis and strategic modernization.
 
-    # Repository and user input
+    Contains repository information and the results required
+    to generate a global modernization roadmap.
+
+    Does not contain scoped planning, ticket processing,
+    investigation or revision state.
+    """
+
+    # Repository information and data transmission permissions.
 
     snapshot: RepositorySnapshot
-    repository_root: Path
-    request: ModernizationRequest
-    allow_source_access: bool
     allow_structural_summary: bool
 
-    # Global architecture analysis
+    # Results populated during strategic workflow execution.
+    # These keys do not exist before their corresponding nodes complete.
 
     analysis: NotRequired[ArchitectureAnalysis]
     roadmap: NotRequired[ModernizationRoadmap]
 
-    # Scoped iteration planning
+
+class ScopedWorkflowState(StrategicWorkflowState):
+    """State for scoped, evidence-grounded modernization.
+
+    Extends the strategic workflow state with feature-specific
+    planning, source investigation, ticket generation,
+    evaluation and revision management.
+    """
+
+    # Repository access and user modernization request.
+
+    repository_root: Path
+    request: ModernizationRequest
+    allow_source_access: bool
+
+    # Scoped iteration planning.
+    # Populated progressively by the planning nodes.
 
     scope: NotRequired[ResolvedScope]
     plan: NotRequired[ScopedModernizationPlan]
     draft_batch: NotRequired[DraftTicketBatch]
 
-    # Individual ticket processing
+    # Individual ticket processing.
+    # Results are indexed by their corresponding ticket identifiers.
 
     investigations: dict[str, InvestigationResult]
     refined_tickets: dict[str, RefinedTicket]
     individual_evaluations: dict[str, IndividualEvaluationResult]
 
-    # Batch quality evaluation
+    # Batch quality evaluation.
+    # Represents the assembled ticket batch and its overall evaluation.
 
     refined_batch: NotRequired[RefinedTicketBatch | None]
     batch_evaluation: NotRequired[BatchEvaluationResult | None]
 
-    # Ticket scheduling
+    # Ticket scheduling.
+    # Tracks tickets waiting for processing and the currently selected ticket.
 
     pending_ticket_ids: list[str]
     current_ticket_id: str | None
 
-    # Evaluation-driven corrections
+    # Evaluation-driven corrections.
+    # Stores feedback, scheduled revision actions and revision history.
 
     revision_feedback: dict[str, list[EvaluationIssue]]
     revision_actions: dict[str, RevisionAction]
     revision_history: list[RevisionRecord]
 
+    # Global revision budget.
+    # Limits the number of repeated investigation or refinement attempts.
+
     max_revisions: int
     revision_count: int
 
-    # Workflow lifecycle
+    # Workflow lifecycle.
+    # Tracks the current workflow status and the reason for termination.
 
     status: ScopedWorkflowStatus
     termination_reason: str | None
