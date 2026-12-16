@@ -2,9 +2,13 @@
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 
-from architera.context.builder import build_context_json
+from architera.context.budget import ContextBudget, fit_messages
+from architera.context.builder import (
+    StageContext,
+    build_repository_context,
+    section,
+)
 from architera.llm.factory import create_llm
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.roadmap.roadmap import ModernizationRoadmap
@@ -24,6 +28,7 @@ class RoadmapGenerator:
             raise ValueError("Maximum roadmap corrections must be non-negative.")
 
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
         self.max_corrections = max_corrections
 
         self.structured_llm = self.llm.with_structured_output(ModernizationRoadmap)
@@ -37,26 +42,30 @@ class RoadmapGenerator:
 
         self._validate_analysis(analysis)
 
-        repository_context = build_context_json(snapshot)
-        analysis_context = analysis.model_dump_json()
-        system_prompt = load_prompt("roadmap")
-
-        base_context = (
-            "<repository_context>\n"
-            f"{repository_context}\n"
-            "</repository_context>\n\n"
-            "<architecture_analysis>\n"
-            f"{analysis_context}\n"
-            "</architecture_analysis>"
+        context = StageContext(
+            repository=build_repository_context(
+                snapshot, stage="generate_roadmap", budget=self.budget
+            ),
+            required=[
+                section(
+                    "architecture_analysis",
+                    analysis.model_dump_json(exclude={"strengths", "modernization_areas"}),
+                )
+            ],
         )
+        system_prompt = load_prompt("roadmap")
 
         correction_context = ""
 
         for attempt in range(self.max_corrections + 1):
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=base_context + correction_context),
-            ]
+            messages = fit_messages(
+                "generate_roadmap",
+                system_prompt,
+                context.variants(self.budget),
+                correction_context,
+                ModernizationRoadmap,
+                self.budget,
+            )
 
             try:
                 result = self.structured_llm.invoke(messages)

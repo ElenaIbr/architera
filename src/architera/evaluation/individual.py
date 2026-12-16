@@ -77,7 +77,7 @@ class IndividualTicketEvaluator:
             f"{investigation.model_dump_json()}\n"
             "</investigation_result>\n\n"
             "<refined_ticket>\n"
-            f"{ticket.model_dump_json()}\n"
+            f"{ticket.model_dump_json(exclude={'draft'})}\n"
             "</refined_ticket>"
         )
 

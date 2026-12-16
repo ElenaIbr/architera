@@ -4,10 +4,10 @@ import json
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import ValidationError
 
 from architera.codebase.policy import AccessPolicy
+from architera.context.budget import ContextBudget, fit_messages
 from architera.context.build_versions import version_context, version_errors
 from architera.investigation.validator import InvestigationValidator
 from architera.llm.factory import create_llm
@@ -38,6 +38,7 @@ class TicketRefiner:
             raise ValueError("Maximum corrections must be non-negative.")
 
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
 
         self.validator = validator if validator is not None else RefinementValidator()
 
@@ -101,10 +102,14 @@ class TicketRefiner:
         correction_context = ""
 
         for attempt in range(self.max_corrections + 1):
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=context + correction_context),
-            ]
+            messages = fit_messages(
+                "refine_ticket",
+                system_prompt,
+                [(context, 0)],
+                correction_context,
+                TicketSpecification,
+                self.budget,
+            )
 
             try:
                 result = self.structured_llm.invoke(messages)

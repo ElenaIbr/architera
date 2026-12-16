@@ -266,7 +266,12 @@ class TestTicketDecomposer:
 
         decomposer.decompose(**inputs)
 
-        repository_context.assert_called_once_with(snapshot)
+        repository_context.assert_called_once_with(
+            snapshot,
+            stage="decompose_tickets",
+            paths=inputs["scope"].investigation_paths(inputs["request"].allow_supporting_changes),
+            budget=decomposer.budget,
+        )
 
     def test_rejects_unresolved_scope_without_llm_call(
         self,

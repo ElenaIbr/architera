@@ -4,9 +4,14 @@ import json
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 
-from architera.context.builder import build_repository_context
+from architera.context.budget import ContextBudget, fit_messages
+from architera.context.builder import (
+    StageContext,
+    advisory_sections,
+    build_repository_context,
+    section,
+)
 from architera.llm.factory import create_llm
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.planning.plan import ScopedModernizationPlan
@@ -39,6 +44,7 @@ class ScopedPlanner:
 
         # Initialize the LLM and deterministic plan validator.
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
 
         self.validator = validator if validator is not None else PlanValidator()
 
@@ -83,10 +89,14 @@ class ScopedPlanner:
         # Generate the initial plan and allow a bounded number
         # of correction attempts when validation fails.
         for attempt in range(self.max_corrections + 1):
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=context + correction_context),
-            ]
+            messages = fit_messages(
+                "generate_plan",
+                system_prompt,
+                context.variants(self.budget),
+                correction_context,
+                ScopedModernizationPlan,
+                self.budget,
+            )
 
             try:
                 result = self.structured_llm.invoke(messages)
@@ -137,37 +147,22 @@ class ScopedPlanner:
         scope: ResolvedScope,
         analysis: ArchitectureAnalysis | None = None,
         roadmap: ModernizationRoadmap | None = None,
-    ) -> str:
+    ) -> StageContext:
         """Build the evidence context for scoped planning."""
 
-        repository_context = build_repository_context(snapshot)
-
-        # The request, repository evidence and resolved scope
-        # are the mandatory inputs for scoped modernization.
-        sections = [
-            f"<modernization_request>\n{request.model_dump_json()}\n</modernization_request>",
-            "<repository_context>\n"
-            f"{json.dumps(repository_context, ensure_ascii=False)}\n"
-            "</repository_context>",
-        ]
-
-        # Include strategic artifacts only when explicitly supplied.
-        # Their absence must not prevent scoped planning.
-        if analysis is not None:
-            sections.append(
-                f"<architecture_analysis>\n{analysis.model_dump_json()}\n</architecture_analysis>"
-            )
-
-        if roadmap is not None:
-            sections.append(
-                f"<modernization_roadmap>\n{roadmap.model_dump_json()}\n</modernization_roadmap>"
-            )
-
-        # The resolved scope establishes the boundaries of
-        # the proposed modernization changes.
-        sections.append(f"<resolved_scope>\n{scope.model_dump_json()}\n</resolved_scope>")
-
-        return "\n\n".join(sections)
+        return StageContext(
+            repository=build_repository_context(
+                snapshot,
+                stage="generate_plan",
+                paths=scope.investigation_paths(request.allow_supporting_changes),
+                budget=self.budget,
+            ),
+            required=[
+                section("modernization_request", request.model_dump_json()),
+                section("resolved_scope", scope.model_dump_json()),
+            ],
+            advisory=advisory_sections(analysis, roadmap),
+        )
 
     def _build_unresolved_scope_plan(
         self,

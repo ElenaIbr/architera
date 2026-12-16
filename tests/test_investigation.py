@@ -735,3 +735,24 @@ def test_omitted_answer_is_unknown_without_retry(llm, tool_model, summary_model,
     assert answer.status == "unanswered"
     assert answer.evidence_ids == []
     summary_model.invoke.assert_called_once()
+
+
+def test_context_budget_checks_tools_and_history(llm, tool_model, codebase, monkeypatch, caplog):
+    from architera.context.budget import ContextBudgetError
+
+    caplog.set_level("DEBUG", logger="architera.workflow.progress")
+    monkeypatch.setenv("CONTEXT_INPUT_BYTES", "1")
+    with pytest.raises(ContextBudgetError, match="tools"):
+        InvestigationAgent(llm=llm).investigate(make_ticket(), codebase)
+    tool_model.invoke.assert_not_called()
+
+    # Use the measured first turn as an exact ceiling for a second run.
+    import re
+
+    first = re.search(r"original_bytes=(\d+)", caplog.text)
+    monkeypatch.setenv("CONTEXT_INPUT_BYTES", first.group(1))
+    tool_model.invoke.return_value = make_tool_response()
+    with pytest.raises(ContextBudgetError, match="history"):
+        InvestigationAgent(llm=llm).investigate(make_ticket(), codebase)
+    tool_model.invoke.assert_called_once()
+    assert "ScreenState" not in caplog.text and SOURCE_FILE not in caplog.text

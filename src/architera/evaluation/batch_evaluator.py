@@ -1,10 +1,9 @@
 """Evaluation of complete scoped modernization ticket batches."""
 
-import json
-
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
 
+from architera.context.budget import compact_json
 from architera.evaluation.semantic import SemanticEvaluator
 from architera.llm.factory import create_llm
 from architera.models.evaluation.scoped import (
@@ -96,7 +95,7 @@ class BatchEvaluator:
             f"{batch.model_dump_json()}\n"
             "</refined_ticket_batch>\n\n"
             "<individual_evaluations>\n"
-            f"{json.dumps([item.model_dump() for item in ticket_evaluations])}\n"
+            f"{compact_json([item.model_dump(mode='json') for item in ticket_evaluations])}\n"
             "</individual_evaluations>"
         )
 

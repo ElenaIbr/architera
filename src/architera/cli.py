@@ -594,6 +594,10 @@ def _handle_run_failure(
 
     # Provide an actionable recommendation based on the failure category.
     hint = {
+        "context_budget": (
+            "Mandatory context exceeds the configured byte limit. Check CONTEXT_REPOSITORY_BYTES, "
+            "CONTEXT_PLANNING_BYTES and CONTEXT_INPUT_BYTES before resuming."
+        ),
         "authentication": ("Check the selected provider's API key and permissions."),
         "model": ("Check model availability and access for your account."),
         "quota": ("Check the provider's quota and billing settings."),

@@ -4,9 +4,14 @@ import json
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 
-from architera.context.builder import build_repository_context
+from architera.context.budget import ContextBudget, fit_messages
+from architera.context.builder import (
+    StageContext,
+    advisory_sections,
+    build_repository_context,
+    section,
+)
 from architera.llm.factory import create_llm
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.planning.plan import ScopedModernizationPlan
@@ -33,6 +38,7 @@ class TicketDecomposer:
             raise ValueError("Maximum corrections must be non-negative.")
 
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
 
         self.validator = validator if validator is not None else DecompositionValidator()
 
@@ -75,10 +81,14 @@ class TicketDecomposer:
         correction_context = ""
 
         for attempt in range(self.max_corrections + 1):
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=context + correction_context),
-            ]
+            messages = fit_messages(
+                "decompose_tickets",
+                system_prompt,
+                context.variants(self.budget),
+                correction_context,
+                DraftTicketBatch,
+                self.budget,
+            )
 
             try:
                 result = self.structured_llm.invoke(messages)
@@ -128,28 +138,22 @@ class TicketDecomposer:
         plan: ScopedModernizationPlan,
         analysis: ArchitectureAnalysis | None = None,
         roadmap: ModernizationRoadmap | None = None,
-    ) -> str:
+    ) -> StageContext:
         """Build the evidence context for ticket decomposition."""
-        repository_context = build_repository_context(snapshot)
-
-        sections = [
-            f"<modernization_request>\n{request.model_dump_json()}\n</modernization_request>",
-            "<repository_context>\n"
-            f"{json.dumps(repository_context, ensure_ascii=False)}\n"
-            "</repository_context>",
-            f"<resolved_scope>\n{scope.model_dump_json()}\n</resolved_scope>",
-            f"<scoped_modernization_plan>\n{plan.model_dump_json()}\n</scoped_modernization_plan>",
-        ]
-        if analysis is not None:
-            sections.append(
-                f"<architecture_analysis>\n{analysis.model_dump_json()}\n</architecture_analysis>"
-            )
-        if roadmap is not None:
-            sections.append(
-                f"<modernization_roadmap>\n{roadmap.model_dump_json()}\n</modernization_roadmap>"
-            )
-
-        return "\n\n".join(sections)
+        return StageContext(
+            repository=build_repository_context(
+                snapshot,
+                stage="decompose_tickets",
+                paths=scope.investigation_paths(request.allow_supporting_changes),
+                budget=self.budget,
+            ),
+            required=[
+                section("modernization_request", request.model_dump_json()),
+                section("resolved_scope", scope.model_dump_json()),
+                section("scoped_modernization_plan", plan.model_dump_json()),
+            ],
+            advisory=advisory_sections(analysis, roadmap),
+        )
 
     def _build_correction_context(
         self,

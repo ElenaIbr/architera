@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/ElenaIbr/architera/actions/workflows/ci.yml/badge.svg)](https://github.com/ElenaIbr/architera/actions/workflows/ci.yml)
 
-ArchItera turns a repository scan into an architecture assessment, an advisory roadmap, and a **scoped modernization plan**. Choose a focus and goal, then authorize read-only investigation to get evidence-backed engineering tickets for human review.
+ArchItera uses a repository scan to produce either an architecture assessment and global roadmap or a **scoped modernization plan**. Choose a focus and goal, then authorize read-only investigation to get evidence-backed engineering tickets for human review.
 
 A list of outdated libraries rarely tells a team which change to make first. ArchItera connects proposed work to repository evidence, identifies prerequisites, and gives reviewers concrete ways to verify the change.
 
@@ -28,7 +28,7 @@ Android scans use Tree-sitter locally to collect Kotlin and Java declarations, i
 
 ```sh
 # Share structural counts and sample paths, without authorizing source investigation
-uv run architera run ../my-app --focus "Checkout" --allow-structural-summary
+uv run architera roadmap ../my-app --allow-structural-summary
 ```
 
 For a published release, use `uv tool install architera` or `pip install architera`. You can also use `uvx architera scan .` or `uvx architera run .` without a checkout. Check `architera run --help` for the options in your installed version.
@@ -53,9 +53,10 @@ For a published release, use `uv tool install architera` or `pip install archite
 flowchart TD
     Repo[Local directory or Git URL] --> Scan[Deterministic scan]
     Scan --> Snapshot[JSON snapshot]
-    Snapshot -->|run| Analysis[Architecture assessment]
+    Snapshot -->|roadmap| Analysis[Architecture assessment]
     Analysis --> Roadmap[Advisory roadmap]
-    Roadmap --> Scope[Resolve scope and plan changes]
+    Roadmap --> Reports
+    Snapshot -->|run| Scope[Resolve scope and plan changes]
     Scope -->|Actionable changes| Draft[Draft tickets]
     Scope -->|Unresolved or no work| Reports[Available reports]
     Draft -->|No source permission| Reports
@@ -71,7 +72,7 @@ flowchart TD
 |---|---|
 | Ground analysis in repository evidence | Deterministic scanners run before inference. The model receives selected metrics and evidence paths and can flag areas that need investigation. |
 | Validate model outputs | Pydantic schemas define each response. Python checks assessment coverage, cross-references, and dependency cycles. |
-| Respect the requested scope | The planner can adapt roadmap recommendations. Scoped dependencies determine ticket order. Supporting files can provide read-only context. |
+| Respect the requested scope | Scoped planning runs independently of the global roadmap. Scoped dependencies determine ticket order. Supporting files can provide read-only context. |
 | Bound retries and revisions | LangGraph routes targeted feedback to refinement or reinvestigation. Tickets share a default budget of two revisions. Independent work can continue after a ticket needs review. |
 | Combine deterministic and semantic evaluation | Python checks required content and existing file paths. A model reviews ticket quality. A favorable model review cannot override a blocking validation error. |
 | Keep providers interchangeable | A shared LangChain chat model interface lets each stage request structured output independently of the configured provider. |
@@ -133,6 +134,23 @@ Live Gemini verification refers to the v0.1.0 package. Scoped investigation also
 
 When switching providers, also set `LLM_MODEL` to a compatible model that supports structured output. Only the selected provider needs a key. The timeout is in seconds. Provider retries are separate from workflow corrections. Model calls may incur charges.
 
+### Context budgets
+
+The full snapshot stays local for candidate discovery, validation, investigation, reports and recovery. Architecture analysis receives module relationships, indicator counts and representative paths. The roadmap uses findings, risks and essential build metadata. Scoped stages keep exact candidate and scope paths, focus planning indicators on relevant modules and use the plan for decomposition. A missing example does not establish absence or grant permission to investigate a file.
+
+Set these optional limits in the environment or local `.env`. Environment variables take precedence.
+
+| Variable | Default | Applies to |
+|---|---:|---|
+| `CONTEXT_REPOSITORY_BYTES` | 65536 | Repository JSON per request |
+| `CONTEXT_EXAMPLES` | 3 | Maximum examples per category. Zero disables samples |
+| `CONTEXT_INPUT_BYTES` | 262144 | Complete locally assembled input for each model call |
+| `CONTEXT_PLANNING_BYTES` | 98304 | Additional ceiling for scope resolution, planning and decomposition |
+
+Byte limits must be positive. ArchItera measures UTF-8 messages including prompts, feedback, tool history and available schemas or tool definitions. Provider formatting and tokenization vary, so these limits cannot guarantee a model's context window.
+
+To fit a request, ArchItera drops optional strategic advice, examples and optional structural detail as needed. It preserves user constraints, dependencies and verified evidence. If required input still exceeds a limit, the stage stops before sending that request. Use `--debug` to see stage sizes, limits, compaction levels and omission counts. Adjust limits and resume with the original permissions. Unfinished stages rebuild context using current settings. Completed stages keep their saved results.
+
 ## Use the CLI
 
 These examples use the source checkout. With the installed package, replace `uv run architera` with `architera`. Replace the example paths and repository names with repositories you have permission to analyze.
@@ -179,12 +197,12 @@ Transient failures get up to two additional attempts by default. Set `LLM_MAX_RE
 
 ## Generated reports
 
-Each `run` creates `<output>/<repository-name>/<UTC-timestamp>-<8-hex-characters>/`. Start with `run.json` for the outcome and list of available files. Completed stages produce JSON and Markdown pairs except for the snapshot and run metadata.
+Each `roadmap` or `run` creates `<output>/<repository-name>/<UTC-timestamp>-<8-hex-characters>/`. Start with `run.json` for the outcome and list of available files. Completed stages produce JSON and Markdown pairs except for the snapshot and run metadata.
 
 | Report | Contents |
 |---|---|
 | `snapshot.json` | Local inventory and scanner results, including Kotlin and Java symbol metadata |
-| `analysis`, `roadmap` | Architecture findings, coverage decisions and long-term recommendations |
+| `analysis`, `roadmap` | Strategic workflow only. Architecture findings, coverage decisions and long-term recommendations |
 | `scope`, `plan` | Proposed change boundaries, read-only investigation files and scoped dependencies |
 | `draft_tickets` | Ticket objectives, investigation questions and prerequisites |
 | `investigations` | Findings and evidence references with raw evidence content omitted |
@@ -195,8 +213,8 @@ Ticket counts describe generation during this run. Implementation progress remai
 
 ## Security and privacy
 
-- `scan` uses no LLM. `run` sends repository name, schema version, file count, language aggregates, technology evidence paths, warnings, and available Git metadata to the provider. Android context can include module and source paths, dependencies, configuration, and UI, architecture, and test indicators. Later calls include generated artifacts and feedback.
-- The initial context omits raw source files and inventory hashes. Structural summaries can reveal framework use, paths and line numbers across the repository before scope resolution. Neither permission implies the other. With `--allow-source-access`, selected snippets can be sent during investigation, refinement and review. Filename exclusions cover common credential and signing files, but sensitive information can still appear in paths, extracted metadata, and reports. Review your provider's data policy before analyzing private code. Protect reports and debug output.
+- `scan` uses no LLM. `roadmap` and `run` send repository name, schema version, file count, language aggregates, technology evidence paths, warnings, and available Git metadata to the provider. Android context can include module and source paths, dependencies, configuration, and UI, architecture, and test indicators. Later calls include generated artifacts and feedback.
+- The initial context omits raw source files and inventory hashes. Structural summaries can reveal framework use, paths and line numbers across the repository during architecture assessment. The independent scoped workflow records the permission for resume checks but does not send this summary. Neither permission implies the other. With `--allow-source-access`, selected snippets can be sent during investigation, refinement and review. Filename exclusions cover common credential and signing files, but sensitive information can still appear in paths, extracted metadata, and reports. Review your provider's data policy before analyzing private code. Protect reports and debug output.
 - Use Git credential helpers or SSH keys. Embedded HTTPS credentials, SSH passwords, URL queries, and fragments are rejected.
 - Treat the entire run directory as confidential. SQLite and its sidecars are **unencrypted** and may hold source excerpts, tool evidence and model output. Metadata includes the local path or remote URL and your request. Resume only trusted runs. Keep custom output outside the analyzed tree, exclude it from Git and shared storage, and remove the whole directory when no longer needed. This repository ignores `.architera/`.
 

@@ -785,6 +785,7 @@ def test_android_supporting_candidates(snapshot, analysis, roadmap, llm, allowed
     import json
 
     from architera.codebase.policy import AccessPolicy
+    from architera.context.budget import ContextBudget
 
     snapshot.files.append(
         snapshot.files[0].model_copy(update={"path": "private/.aws/settings.gradle"})
@@ -796,7 +797,9 @@ def test_android_supporting_candidates(snapshot, analysis, roadmap, llm, allowed
         roadmap,
     )
     data = json.loads(
-        context.split("<candidate_components>")[1].split("</candidate_components>")[0]
+        next(context.variants(ContextBudget()))[0]
+        .split("<candidate_components>")[1]
+        .split("</candidate_components>")[0]
     )
     paths = data["supporting_candidates"]
     assert all(AccessPolicy().permits_path(c["path"]) for c in data["candidates"])

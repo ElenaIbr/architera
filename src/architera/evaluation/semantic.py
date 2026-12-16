@@ -4,9 +4,9 @@ import json
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import ValidationError
 
+from architera.context.budget import ContextBudget, fit_messages
 from architera.models.evaluation.scoped import SemanticAssessment
 from architera.prompts.loader import load_prompt
 
@@ -25,6 +25,7 @@ class SemanticEvaluator:
         self.max_corrections = max_corrections
 
         self.structured_llm = llm.with_structured_output(SemanticAssessment)
+        self.budget = ContextBudget()
 
     def evaluate(
         self,
@@ -38,10 +39,14 @@ class SemanticEvaluator:
         correction = ""
 
         for attempt in range(self.max_corrections + 1):
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=context + correction),
-            ]
+            messages = fit_messages(
+                prompt_name,
+                system_prompt,
+                [(context, 0)],
+                correction,
+                SemanticAssessment,
+                self.budget,
+            )
 
             try:
                 result = self.structured_llm.invoke(messages)

@@ -550,6 +550,8 @@ class TestIndividualTicketEvaluator:
         messages = structured_llm.invoke.call_args.args[0]
         context = messages[1].content
 
+        assert context.count(individual_inputs["draft"].model_dump_json()) == 1
+        assert individual_inputs["investigation"].model_dump_json() in context
         assert "<original_draft>" in context
         assert "<investigation_result>" in context
         assert "<refined_ticket>" in context

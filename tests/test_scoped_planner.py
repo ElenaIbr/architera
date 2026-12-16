@@ -235,7 +235,12 @@ class TestScopedPlanner:
             roadmap=roadmap,
         )
 
-        repository_context.assert_called_once_with(snapshot)
+        repository_context.assert_called_once_with(
+            snapshot,
+            stage="generate_plan",
+            paths=scope.investigation_paths(request_model.allow_supporting_changes),
+            budget=planner.budget,
+        )
 
     def test_accepts_plan_with_multiple_initiatives(
         self,

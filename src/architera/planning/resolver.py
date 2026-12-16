@@ -1,13 +1,17 @@
 """LLM-powered resolution of modernization scopes."""
 
-import json
 from dataclasses import asdict
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 
-from architera.context.builder import build_repository_context
+from architera.context.budget import ContextBudget, compact_json, fit_messages
+from architera.context.builder import (
+    StageContext,
+    advisory_sections,
+    build_repository_context,
+    section,
+)
 from architera.llm.factory import create_llm
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.planning.request import ModernizationRequest
@@ -44,6 +48,7 @@ class ScopeResolver:
 
         # Initialize the LLM and deterministic scope resolution components.
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
 
         self.discovery = discovery if discovery is not None else CandidateDiscovery()
 
@@ -84,10 +89,14 @@ class ScopeResolver:
         # Generate the initial scope and allow a bounded number
         # of correction attempts if validation fails.
         for attempt in range(self.max_corrections + 1):
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=context + correction_context),
-            ]
+            messages = fit_messages(
+                "resolve_scope",
+                system_prompt,
+                context.variants(self.budget),
+                correction_context,
+                ResolvedScope,
+                self.budget,
+            )
 
             try:
                 result = self.structured_llm.invoke(messages)
@@ -136,7 +145,7 @@ class ScopeResolver:
         request: ModernizationRequest,
         analysis: ArchitectureAnalysis | None = None,
         roadmap: ModernizationRoadmap | None = None,
-    ) -> str:
+    ) -> StageContext:
         """Build the evidence context for scope resolution."""
 
         # Explicit user intent takes precedence over strategic recommendations.
@@ -155,8 +164,6 @@ class ScopeResolver:
                 max_candidates=self.max_candidates,
             )
 
-        repository_context = build_repository_context(snapshot)
-
         candidate_context = {
             "discovery_focus": discovery_focus,
             "supporting_candidates": supporting_candidates(
@@ -170,35 +177,16 @@ class ScopeResolver:
             "candidates": [asdict(candidate) for candidate in candidates],
         }
 
-        # Required context is always available, regardless of whether
-        # a strategic modernization workflow has been executed.
-        sections = [
-            f"<modernization_request>\n{request.model_dump_json()}\n</modernization_request>",
-            "<repository_context>\n"
-            f"{json.dumps(repository_context, ensure_ascii=False)}\n"
-            "</repository_context>",
-        ]
-
-        # Include existing strategic artifacts only when provided.
-        if analysis is not None:
-            sections.append(
-                f"<architecture_analysis>\n{analysis.model_dump_json()}\n</architecture_analysis>"
-            )
-
-        if roadmap is not None:
-            sections.append(
-                f"<modernization_roadmap>\n{roadmap.model_dump_json()}\n</modernization_roadmap>"
-            )
-
-        # Candidate components provide deterministic repository evidence
-        # for the LLM to use during scope resolution.
-        sections.append(
-            "<candidate_components>\n"
-            f"{json.dumps(candidate_context, ensure_ascii=False)}\n"
-            "</candidate_components>"
+        return StageContext(
+            repository=build_repository_context(
+                snapshot, stage="resolve_scope", budget=self.budget
+            ),
+            required=[
+                section("modernization_request", request.model_dump_json()),
+                section("candidate_components", compact_json(candidate_context)),
+            ],
+            advisory=advisory_sections(analysis, roadmap),
         )
-
-        return "\n\n".join(sections)
 
     def _get_discovery_focus(
         self,
@@ -239,7 +227,7 @@ class ScopeResolver:
             f"{previous_output}\n"
             "</previous_scope>\n\n"
             "<validation_errors>\n"
-            f"{json.dumps(errors, ensure_ascii=False)}\n"
+            f"{compact_json(errors)}\n"
             "</validation_errors>\n\n"
             "The previous scope resolution failed validation.\n"
             "Correct all reported validation errors.\n"

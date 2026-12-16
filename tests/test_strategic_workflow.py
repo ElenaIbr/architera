@@ -100,7 +100,12 @@ def test_roadmap(project, models, analysis, roadmap, authorized):
     assert ("structural_summary" in prompt) == authorized
     roadmap_prompt = generate.call_args.args[0][-1].content
     assert "structural_summary" not in roadmap_prompt
-    assert analysis.model_dump_json() in roadmap_prompt
+    supplied = json.loads(
+        roadmap_prompt.split("<architecture_analysis>")[1].split("</architecture_analysis>")[0]
+    )
+    assert supplied == analysis.model_dump(
+        mode="json", exclude={"strengths", "modernization_areas"}
+    )
     for private in ("PrivateSymbol", "private-literal", KEY):
         assert private not in prompt + roadmap_prompt + result.output
 
@@ -238,3 +243,21 @@ def test_resume_rejected(failed, project, models, damage):
     assert metadata(failed) == before
     for model in models:
         model.assert_called_once()
+
+
+def test_budget_failure_can_resume_with_larger_limit(failed, models, monkeypatch):
+    snapshot = (failed / "snapshot.json").read_bytes()
+    analyze, generate = models
+    monkeypatch.setenv("CONTEXT_INPUT_BYTES", "256")
+    result = invoke("resume", failed, SUMMARY, "--debug")
+    assert result.exit_code == 1 and "CONTEXT_INPUT_BYTES" in result.output
+    assert "architera resume" in result.output
+    assert metadata(failed)["failure_category"] == "context_budget"
+    assert KEY not in result.output and "private-literal" not in result.output
+    generate.assert_called_once()
+    monkeypatch.delenv("CONTEXT_INPUT_BYTES")
+    result = invoke("resume", failed, SUMMARY)
+    assert result.exit_code == 0, result.output
+    assert (failed / "snapshot.json").read_bytes() == snapshot
+    analyze.assert_called_once()
+    assert generate.call_count == 2
