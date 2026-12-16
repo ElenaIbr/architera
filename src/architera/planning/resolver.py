@@ -21,7 +21,12 @@ from architera.roadmap.prioritizer import InitiativePrioritizer
 
 
 class ScopeResolver:
-    """Resolve modernization scope using repository evidence."""
+    """Resolve modernization scope using repository evidence.
+
+    Scope resolution can operate independently of strategic analysis.
+    Existing architecture analysis and modernization roadmaps may
+    optionally provide additional context.
+    """
 
     def __init__(
         self,
@@ -37,6 +42,7 @@ class ScopeResolver:
         if max_corrections < 0:
             raise ValueError("Maximum corrections must be non-negative.")
 
+        # Initialize the LLM and deterministic scope resolution components.
         self.llm = llm if llm is not None else create_llm()
 
         self.discovery = discovery if discovery is not None else CandidateDiscovery()
@@ -48,16 +54,22 @@ class ScopeResolver:
         self.max_candidates = max_candidates
         self.max_corrections = max_corrections
 
+        # Require the LLM to return a structured ResolvedScope object.
         self.structured_llm = self.llm.with_structured_output(ResolvedScope)
 
     def resolve(
         self,
         snapshot: RepositorySnapshot,
         request: ModernizationRequest,
-        analysis: ArchitectureAnalysis,
-        roadmap: ModernizationRoadmap,
+        analysis: ArchitectureAnalysis | None = None,
+        roadmap: ModernizationRoadmap | None = None,
     ) -> ResolvedScope:
-        """Resolve the scope of the requested modernization iteration."""
+        """Resolve the scope of the requested modernization iteration.
+
+        Repository evidence and the user's request are the primary inputs.
+        Strategic analysis and roadmap information are optional.
+        """
+
         context = self._build_context(
             snapshot=snapshot,
             request=request,
@@ -69,6 +81,8 @@ class ScopeResolver:
 
         correction_context = ""
 
+        # Generate the initial scope and allow a bounded number
+        # of correction attempts if validation fails.
         for attempt in range(self.max_corrections + 1):
             messages = [
                 SystemMessage(content=system_prompt),
@@ -94,6 +108,8 @@ class ScopeResolver:
             if not isinstance(result, ResolvedScope):
                 raise TypeError("Expected ResolvedScope from the language model.")
 
+            # Validate the resolved scope against the actual repository
+            # inventory and explicit user constraints.
             errors = self.validator.validate(
                 snapshot=snapshot,
                 request=request,
@@ -106,6 +122,7 @@ class ScopeResolver:
             if attempt >= self.max_corrections:
                 raise ValueError("Scope validation failed: " + "; ".join(errors))
 
+            # Provide validation feedback for the next LLM attempt.
             correction_context = self._build_correction_context(
                 previous_output=result.model_dump_json(),
                 errors=errors,
@@ -117,10 +134,12 @@ class ScopeResolver:
         self,
         snapshot: RepositorySnapshot,
         request: ModernizationRequest,
-        analysis: ArchitectureAnalysis,
-        roadmap: ModernizationRoadmap,
+        analysis: ArchitectureAnalysis | None = None,
+        roadmap: ModernizationRoadmap | None = None,
     ) -> str:
         """Build the evidence context for scope resolution."""
+
+        # Explicit user intent takes precedence over strategic recommendations.
         discovery_focus = self._get_discovery_focus(
             request=request,
             roadmap=roadmap,
@@ -128,6 +147,7 @@ class ScopeResolver:
 
         candidates = []
 
+        # Discover repository components relevant to the requested focus.
         if discovery_focus:
             candidates = self.discovery.discover(
                 snapshot=snapshot,
@@ -150,35 +170,55 @@ class ScopeResolver:
             "candidates": [asdict(candidate) for candidate in candidates],
         }
 
-        return (
-            "<modernization_request>\n"
-            f"{request.model_dump_json()}\n"
-            "</modernization_request>\n\n"
+        # Required context is always available, regardless of whether
+        # a strategic modernization workflow has been executed.
+        sections = [
+            f"<modernization_request>\n{request.model_dump_json()}\n</modernization_request>",
             "<repository_context>\n"
             f"{json.dumps(repository_context, ensure_ascii=False)}\n"
-            "</repository_context>\n\n"
-            "<architecture_analysis>\n"
-            f"{analysis.model_dump_json()}\n"
-            "</architecture_analysis>\n\n"
-            "<modernization_roadmap>\n"
-            f"{roadmap.model_dump_json()}\n"
-            "</modernization_roadmap>\n\n"
+            "</repository_context>",
+        ]
+
+        # Include existing strategic artifacts only when provided.
+        if analysis is not None:
+            sections.append(
+                f"<architecture_analysis>\n{analysis.model_dump_json()}\n</architecture_analysis>"
+            )
+
+        if roadmap is not None:
+            sections.append(
+                f"<modernization_roadmap>\n{roadmap.model_dump_json()}\n</modernization_roadmap>"
+            )
+
+        # Candidate components provide deterministic repository evidence
+        # for the LLM to use during scope resolution.
+        sections.append(
             "<candidate_components>\n"
             f"{json.dumps(candidate_context, ensure_ascii=False)}\n"
             "</candidate_components>"
         )
 
+        return "\n\n".join(sections)
+
     def _get_discovery_focus(
         self,
         request: ModernizationRequest,
-        roadmap: ModernizationRoadmap,
+        roadmap: ModernizationRoadmap | None = None,
     ) -> str | None:
         """Determine the initial focus for candidate discovery."""
+
+        # Prefer an explicitly requested component or feature.
         if request.focus:
             return request.focus
 
+        # Otherwise, use the requested modernization objective.
         if request.goal:
             return request.goal
+
+        # An existing roadmap may provide a fallback initiative
+        # when the user has not specified a focus or goal.
+        if roadmap is None:
+            return None
 
         initiative = self.prioritizer.select_next(roadmap)
 

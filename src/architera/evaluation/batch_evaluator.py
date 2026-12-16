@@ -42,11 +42,11 @@ class BatchEvaluator:
         self,
         request: ModernizationRequest,
         scope: ResolvedScope,
-        roadmap: ModernizationRoadmap,
         plan: ScopedModernizationPlan,
         draft_batch: DraftTicketBatch,
         batch: RefinedTicketBatch,
         ticket_evaluations: list[IndividualEvaluationResult],
+        roadmap: ModernizationRoadmap | None = None,
     ) -> BatchEvaluationResult:
         """Evaluate the complete modernization iteration."""
         issues = self._validate_batch(
@@ -80,6 +80,8 @@ class BatchEvaluator:
                 semantic_evaluated=False,
             )
 
+        # Each refined ticket embeds its validated draft. The roadmap is only
+        # needed for deterministic initiative checks.
         context = (
             "<modernization_request>\n"
             f"{request.model_dump_json()}\n"
@@ -138,11 +140,11 @@ class BatchEvaluator:
         self,
         request: ModernizationRequest,
         scope: ResolvedScope,
-        roadmap: ModernizationRoadmap,
         plan: ScopedModernizationPlan,
         draft_batch: DraftTicketBatch,
         batch: RefinedTicketBatch,
         ticket_evaluations: list[IndividualEvaluationResult],
+        roadmap: ModernizationRoadmap | None = None,
     ) -> list[EvaluationIssue]:
         issues: list[EvaluationIssue] = []
 

@@ -15,6 +15,7 @@ from architera.models.planning.scope import ResolvedScope
 from architera.models.roadmap.roadmap import ModernizationRoadmap
 from architera.models.snapshot import RepositorySnapshot
 from architera.models.ticket.draft_batch import DraftTicketBatch
+from architera.planning.plan_validator import PlanValidator
 from architera.prompts.loader import load_prompt
 from architera.ticket.decomposition_validator import DecompositionValidator
 
@@ -43,10 +44,10 @@ class TicketDecomposer:
         self,
         snapshot: RepositorySnapshot,
         request: ModernizationRequest,
-        analysis: ArchitectureAnalysis,
-        roadmap: ModernizationRoadmap,
         scope: ResolvedScope,
         plan: ScopedModernizationPlan,
+        analysis: ArchitectureAnalysis | None = None,
+        roadmap: ModernizationRoadmap | None = None,
     ) -> DraftTicketBatch:
         """Generate a validated batch of draft implementation tickets."""
         if scope.status == "unresolved":
@@ -54,6 +55,11 @@ class TicketDecomposer:
 
         if not plan.changes:
             raise ValueError("Cannot decompose an empty modernization plan.")
+
+        # Ticket corrections cannot repair invalid references in the input plan.
+        errors = PlanValidator.validate_initiatives(roadmap=roadmap, plan=plan)
+        if errors:
+            raise ValueError("Invalid scoped plan: " + "; ".join(errors))
 
         context = self._build_context(
             snapshot=snapshot,
@@ -118,34 +124,32 @@ class TicketDecomposer:
         self,
         snapshot: RepositorySnapshot,
         request: ModernizationRequest,
-        analysis: ArchitectureAnalysis,
-        roadmap: ModernizationRoadmap,
         scope: ResolvedScope,
         plan: ScopedModernizationPlan,
+        analysis: ArchitectureAnalysis | None = None,
+        roadmap: ModernizationRoadmap | None = None,
     ) -> str:
         """Build the evidence context for ticket decomposition."""
         repository_context = build_repository_context(snapshot)
 
-        return (
-            "<modernization_request>\n"
-            f"{request.model_dump_json()}\n"
-            "</modernization_request>\n\n"
+        sections = [
+            f"<modernization_request>\n{request.model_dump_json()}\n</modernization_request>",
             "<repository_context>\n"
             f"{json.dumps(repository_context, ensure_ascii=False)}\n"
-            "</repository_context>\n\n"
-            "<architecture_analysis>\n"
-            f"{analysis.model_dump_json()}\n"
-            "</architecture_analysis>\n\n"
-            "<modernization_roadmap>\n"
-            f"{roadmap.model_dump_json()}\n"
-            "</modernization_roadmap>\n\n"
-            "<resolved_scope>\n"
-            f"{scope.model_dump_json()}\n"
-            "</resolved_scope>\n\n"
-            "<scoped_modernization_plan>\n"
-            f"{plan.model_dump_json()}\n"
-            "</scoped_modernization_plan>"
-        )
+            "</repository_context>",
+            f"<resolved_scope>\n{scope.model_dump_json()}\n</resolved_scope>",
+            f"<scoped_modernization_plan>\n{plan.model_dump_json()}\n</scoped_modernization_plan>",
+        ]
+        if analysis is not None:
+            sections.append(
+                f"<architecture_analysis>\n{analysis.model_dump_json()}\n</architecture_analysis>"
+            )
+        if roadmap is not None:
+            sections.append(
+                f"<modernization_roadmap>\n{roadmap.model_dump_json()}\n</modernization_roadmap>"
+            )
+
+        return "\n\n".join(sections)
 
     def _build_correction_context(
         self,
@@ -165,7 +169,7 @@ class TicketDecomposer:
             "Correct all reported validation errors.\n"
             "Preserve valid tickets and identifiers where possible.\n"
             "Cover every planned change.\n"
-            "Preserve initiative traceability.\n"
+            "Keep only the initiative IDs of the referenced changes.\n"
             "Respect the resolved scope boundaries.\n"
             "Preserve required implementation dependencies.\n"
             "Respect the maximum ticket budget.\n"

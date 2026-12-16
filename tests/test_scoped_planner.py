@@ -159,11 +159,11 @@ class TestScopedPlanner:
         structured_llm.invoke.return_value = expected_plan
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == expected_plan
@@ -183,11 +183,11 @@ class TestScopedPlanner:
         structured_llm.invoke.return_value = make_plan()
 
         planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         messages = structured_llm.invoke.call_args.args[0]
@@ -228,11 +228,11 @@ class TestScopedPlanner:
         structured_llm.invoke.return_value = make_plan()
 
         planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         repository_context.assert_called_once_with(snapshot)
@@ -261,11 +261,11 @@ class TestScopedPlanner:
         structured_llm.invoke.return_value = expected_plan
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == expected_plan
@@ -292,11 +292,11 @@ class TestScopedPlanner:
         structured_llm.invoke.return_value = expected_plan
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == expected_plan
@@ -321,11 +321,11 @@ class TestScopedPlanner:
         )
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert isinstance(
@@ -363,11 +363,11 @@ class TestScopedPlanner:
         structured_llm.invoke.return_value = expected_plan
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == expected_plan
@@ -397,11 +397,11 @@ class TestScopedPlanner:
         ]
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == valid_plan
@@ -438,11 +438,11 @@ class TestScopedPlanner:
         ]
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == valid_plan
@@ -476,7 +476,16 @@ class TestScopedPlanner:
         expected = make_plan()
 
         structured_llm.invoke.return_value = expected
-        assert planner.generate(snapshot, request_model, analysis, roadmap, scope) == expected
+        assert (
+            planner.generate(
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
+            )
+            == expected
+        )
         structured_llm.invoke.assert_called_once()
 
     def test_allows_related_changes_in_one_ticket(
@@ -498,7 +507,16 @@ class TestScopedPlanner:
         )
 
         structured_llm.invoke.return_value = expected
-        assert planner.generate(snapshot, request_model, analysis, roadmap, scope) == expected
+        assert (
+            planner.generate(
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
+            )
+            == expected
+        )
         structured_llm.invoke.assert_called_once()
 
     def test_permits_alternative_to_global_prerequisites(
@@ -535,7 +553,16 @@ class TestScopedPlanner:
         )
 
         structured_llm.invoke.return_value = expected
-        assert planner.generate(snapshot, request_model, analysis, roadmap, scope) == expected
+        assert (
+            planner.generate(
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
+            )
+            == expected
+        )
         structured_llm.invoke.assert_called_once()
         assert request_model.goal in structured_llm.invoke.call_args.args[0][-1].content
 
@@ -563,11 +590,11 @@ class TestScopedPlanner:
         ]
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result.changes == []
@@ -594,11 +621,11 @@ class TestScopedPlanner:
         ]
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == expected_plan
@@ -631,11 +658,11 @@ class TestScopedPlanner:
         ]
 
         result = planner.generate(
-            snapshot,
-            request_model,
-            analysis,
-            roadmap,
-            scope,
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            analysis=analysis,
+            roadmap=roadmap,
         )
 
         assert result == valid_plan
@@ -660,11 +687,11 @@ class TestScopedPlanner:
             match="Scoped plan validation failed",
         ):
             planner.generate(
-                snapshot,
-                request_model,
-                analysis,
-                roadmap,
-                scope,
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
             )
 
         assert structured_llm.invoke.call_count == 3
@@ -686,11 +713,11 @@ class TestScopedPlanner:
             match="valid structured output",
         ):
             planner.generate(
-                snapshot,
-                request_model,
-                analysis,
-                roadmap,
-                scope,
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
             )
 
         assert structured_llm.invoke.call_count == 3
@@ -718,11 +745,11 @@ class TestScopedPlanner:
             match="Scoped plan validation failed",
         ):
             planner.generate(
-                snapshot,
-                request_model,
-                analysis,
-                roadmap,
-                scope,
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
             )
 
         assert structured_llm.invoke.call_count == 3
@@ -751,11 +778,11 @@ class TestScopedPlanner:
             match="Scoped plan validation failed",
         ):
             planner.generate(
-                snapshot,
-                request_model,
-                analysis,
-                roadmap,
-                scope,
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
             )
 
         structured_llm.invoke.assert_called_once()
@@ -777,11 +804,11 @@ class TestScopedPlanner:
             match="Expected ScopedModernizationPlan",
         ):
             planner.generate(
-                snapshot,
-                request_model,
-                analysis,
-                roadmap,
-                scope,
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
             )
 
         structured_llm.invoke.assert_called_once()
@@ -803,11 +830,11 @@ class TestScopedPlanner:
             match="Provider unavailable",
         ):
             planner.generate(
-                snapshot,
-                request_model,
-                analysis,
-                roadmap,
-                scope,
+                snapshot=snapshot,
+                request=request_model,
+                scope=scope,
+                analysis=analysis,
+                roadmap=roadmap,
             )
 
         structured_llm.invoke.assert_called_once()

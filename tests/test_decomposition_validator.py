@@ -43,8 +43,43 @@ class TestDecompositionValidator:
     def plan(self):
         return make_plan()
 
+    def test_independent_work_preserves_technical_constraints(self, validator, scope):
+        plan = make_plan(
+            changes=[
+                make_change(initiative_ids=[]),
+                make_change("CHG-002", initiative_ids=[], dependencies=["CHG-001"]),
+            ]
+        )
+        batch = make_batch(
+            tickets=[
+                make_draft("T01", initiative_ids=[]),
+                make_draft(
+                    "T02",
+                    planned_change_ids=["CHG-002"],
+                    initiative_ids=[],
+                    candidate_components=["Other.kt"],
+                    evidence=[" "],
+                ),
+            ]
+        )
+        errors = validator.validate(
+            request=ModernizationRequest(max_tickets=1), scope=scope, plan=plan, batch=batch
+        )
+        for message in (
+            "exceeding the ticket budget",
+            "outside the permitted scope",
+            "does not depend on all tickets",
+            "no meaningful supporting evidence",
+        ):
+            assert any(message in error for error in errors)
+
     def test_accepts_valid_batch(self, validator, request_model, scope, roadmap, plan):
-        assert validator.validate(request_model, scope, roadmap, plan, make_batch()) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=make_batch(), roadmap=roadmap
+            )
+            == []
+        )
 
     def test_rejects_exceeded_ticket_budget(self, validator, scope, roadmap, plan):
         request_model = ModernizationRequest(max_tickets=1)
@@ -56,7 +91,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("exceeding the ticket budget" in error for error in errors)
 
@@ -70,7 +107,12 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_rejects_missing_planned_changes(self, validator, request_model, scope, roadmap):
         plan = make_plan(
@@ -80,7 +122,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, make_batch())
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=make_batch(), roadmap=roadmap
+        )
 
         assert any(
             "does not cover planned changes" in error and "CHG-002" in error for error in errors
@@ -89,7 +133,9 @@ class TestDecompositionValidator:
     def test_rejects_unknown_planned_changes(self, validator, request_model, scope, roadmap, plan):
         batch = make_batch(tickets=[make_draft(planned_change_ids=["CHG-999"])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("unknown planned changes" in error for error in errors)
 
@@ -106,7 +152,12 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_accepts_multiple_changes_in_one_ticket(self, validator, request_model, scope, roadmap):
         plan = make_plan(
@@ -128,12 +179,19 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_rejects_missing_initiative_references(self, validator, request_model, scope, roadmap):
         plan = make_plan(changes=[make_change(initiative_ids=["INIT-001", "INIT-002"])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, make_batch())
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=make_batch(), roadmap=roadmap
+        )
 
         assert any(
             "missing required initiative references" in error and "INIT-002" in error
@@ -143,7 +201,9 @@ class TestDecompositionValidator:
     def test_rejects_unrelated_initiatives(self, validator, request_model, scope, roadmap, plan):
         batch = make_batch(tickets=[make_draft(initiative_ids=["INIT-001", "INIT-999"])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("references unrelated initiatives" in error for error in errors)
 
@@ -167,7 +227,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("missing required initiative references" in error for error in errors)
 
@@ -178,7 +240,9 @@ class TestDecompositionValidator:
             tickets=[make_draft(candidate_components=["feature/auth/LoginScreen.kt"])]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("outside the permitted scope" in error for error in errors)
 
@@ -199,7 +263,12 @@ class TestDecompositionValidator:
                 )
             ]
         )
-        assert validator.validate(request, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_accepts_supporting_components(self, validator, request_model, scope, roadmap, plan):
         batch = make_batch(
@@ -213,14 +282,21 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_rejects_disallowed_supporting_components(self, validator, scope, roadmap, plan):
         request_model = ModernizationRequest(allow_supporting_changes=False)
 
         batch = make_batch(tickets=[make_draft(candidate_components=[SUPPORTING_FILE])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("outside the permitted scope" in error for error in errors)
 
@@ -229,7 +305,9 @@ class TestDecompositionValidator:
     ):
         batch = make_batch(tickets=[make_draft(candidate_components=[PRIMARY_FILE, PRIMARY_FILE])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("duplicate candidate components" in error for error in errors)
 
@@ -246,7 +324,9 @@ class TestDecompositionValidator:
     ):
         batch = make_batch(tickets=[make_draft(candidate_components=[path])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("outside the permitted scope" in error for error in errors)
 
@@ -268,7 +348,9 @@ class TestDecompositionValidator:
 
         batch = make_batch(tickets=[make_draft(task_type=task_type)])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert errors == []
 
@@ -286,7 +368,12 @@ class TestDecompositionValidator:
 
         batch = make_batch(tickets=[make_draft(task_type="investigation")])
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_accepts_implementation_for_mixed_coverage(self, validator, request_model, scope, plan):
         roadmap = make_roadmap(
@@ -302,7 +389,12 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, make_batch()) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=make_batch(), roadmap=roadmap
+            )
+            == []
+        )
 
     def test_scoped_work_can_include_uncertain_initiative(self, validator, request_model, scope):
         roadmap = make_roadmap(
@@ -326,7 +418,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert errors == []
 
@@ -351,7 +445,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("does not depend on all tickets" in error and "T01" in error for error in errors)
 
@@ -377,7 +473,12 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_requires_all_prerequisite_tickets(self, validator, request_model, scope, roadmap):
         plan = make_plan(
@@ -402,7 +503,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("does not depend on all tickets" in error and "T02" in error for error in errors)
 
@@ -429,7 +532,12 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_accepts_transitive_ticket_dependencies(self, validator, request_model, scope, roadmap):
         plan = make_plan(
@@ -462,7 +570,12 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     def test_accepts_combined_prerequisite_changes(self, validator, request_model, scope, roadmap):
         plan = make_plan(
@@ -484,7 +597,12 @@ class TestDecompositionValidator:
             ]
         )
 
-        assert validator.validate(request_model, scope, roadmap, plan, batch) == []
+        assert (
+            validator.validate(
+                request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+            )
+            == []
+        )
 
     @pytest.mark.parametrize(
         "field",
@@ -495,7 +613,9 @@ class TestDecompositionValidator:
     ):
         batch = make_batch(**{field: "   "})
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any(f"empty {field}" in error for error in errors)
 
@@ -508,7 +628,9 @@ class TestDecompositionValidator:
     ):
         batch = make_batch(tickets=[make_draft(**{field: "   "})])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any(f"empty {field}" in error for error in errors)
 
@@ -517,7 +639,9 @@ class TestDecompositionValidator:
     ):
         batch = make_batch(tickets=[make_draft(investigation_questions=["", "   "])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("no meaningful investigation questions" in error for error in errors)
 
@@ -535,7 +659,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("blank investigation questions" in error for error in errors)
 
@@ -553,14 +679,18 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("duplicate investigation questions" in error for error in errors)
 
     def test_rejects_blank_evidence(self, validator, request_model, scope, roadmap, plan):
         batch = make_batch(tickets=[make_draft(evidence=["", " "])])
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         assert any("no meaningful supporting evidence" in error for error in errors)
 
@@ -578,7 +708,9 @@ class TestDecompositionValidator:
             ]
         )
 
-        errors = validator.validate(request_model, scope, roadmap, plan, batch)
+        errors = validator.validate(
+            request=request_model, scope=scope, plan=plan, batch=batch, roadmap=roadmap
+        )
 
         expected_errors = [
             "does not cover planned changes",
@@ -603,6 +735,10 @@ class TestDecompositionValidator:
 def test_external_questions_need_reformulation(question):
     batch = make_batch(tickets=[make_draft(investigation_questions=[question])])
     errors = DecompositionValidator().validate(
-        ModernizationRequest(), make_scope(), make_roadmap(), make_plan(), batch
+        request=ModernizationRequest(),
+        scope=make_scope(),
+        plan=make_plan(),
+        batch=batch,
+        roadmap=make_roadmap(),
     )
     assert any("repository-answerable" in error for error in errors)

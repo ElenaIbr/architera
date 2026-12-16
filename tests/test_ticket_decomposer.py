@@ -161,6 +161,57 @@ class TestTicketDecomposer:
         assert result == expected_batch
         structured_llm.invoke.assert_called_once()
 
+    @pytest.mark.parametrize("with_analysis", [False, True])
+    @pytest.mark.parametrize("with_roadmap", [False, True])
+    def test_optional_context(
+        self, decomposer, structured_llm, inputs, with_analysis, with_roadmap
+    ):
+        if not with_analysis:
+            del inputs["analysis"]
+        if not with_roadmap:
+            del inputs["roadmap"]
+        ids = ["INIT-001"] if with_roadmap else []
+        inputs["plan"] = make_plan(changes=[make_change(initiative_ids=ids)])
+        expected = make_batch(tickets=[make_draft(initiative_ids=ids)])
+        structured_llm.invoke.return_value = expected
+
+        assert decomposer.decompose(**inputs) == expected
+        structured_llm.invoke.assert_called_once()
+        context = structured_llm.invoke.call_args.args[0][1].content
+        assert ("<architecture_analysis>" in context) == with_analysis
+        assert ('"summary":"Architecture assessment"' in context) == with_analysis
+        assert ("<modernization_roadmap>" in context) == with_roadmap
+        assert ("Global modernization roadmap" in context) == with_roadmap
+        assert "sample-android-app" in context
+        for field in ("request", "scope", "plan"):
+            assert inputs[field].model_dump_json() in context
+
+    @pytest.mark.parametrize("with_roadmap", [False, True])
+    def test_invalid_plan_links_fail_before_generation(
+        self, decomposer, structured_llm, inputs, with_roadmap
+    ):
+        if not with_roadmap:
+            del inputs["roadmap"]
+        inputs["plan"] = make_plan(changes=[make_change(initiative_ids=["INIT-999"])])
+        with pytest.raises(ValueError, match="roadmap"):
+            decomposer.decompose(**inputs)
+        structured_llm.invoke.assert_not_called()
+
+    def test_independent_corrections_share_budget(self, decomposer, structured_llm, inputs):
+        del inputs["analysis"], inputs["roadmap"]
+        inputs["plan"] = make_plan(changes=[make_change(initiative_ids=[])])
+        structured_llm.invoke.side_effect = [
+            OutputParserException("Invalid output"),
+            make_batch(),
+            make_batch(tickets=[make_draft(initiative_ids=[], candidate_components=["Other.kt"])]),
+        ]
+        with pytest.raises(ValueError, match="outside the permitted scope"):
+            decomposer.decompose(**inputs)
+        assert structured_llm.invoke.call_count == 3
+        context = structured_llm.invoke.call_args.args[0][1].content
+        assert "references unrelated initiatives" in context
+        assert "<modernization_roadmap>" not in context
+
     def test_passes_required_context_to_llm(self, decomposer, structured_llm, inputs):
         structured_llm.invoke.return_value = make_batch()
 
