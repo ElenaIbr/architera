@@ -75,6 +75,7 @@ class ArchitectureAnalyzer:
         snapshot: RepositorySnapshot,
         *,
         allow_structural_summary: bool = False,
+        knowledge_context: str | None = None,
     ) -> ArchitectureAnalysis:
         """Generate a structured architecture analysis from a repository snapshot.
 
@@ -123,6 +124,7 @@ class ArchitectureAnalyzer:
                 correction_context,
                 ArchitectureAnalysis,
                 self.budget,
+                knowledge_context=knowledge_context,
             )
 
             try:

@@ -12,6 +12,7 @@ from langchain_core.exceptions import OutputParserException
 from pydantic import ValidationError
 
 from architera.context.budget import ContextBudgetError
+from architera.llm.usage import invoke_attempt
 
 MAX_DELAY = 30.0
 TRANSIENT = {"unavailable", "rate_limit", "timeout", "network"}
@@ -191,7 +192,7 @@ class RetryingModel:
     def invoke(self, *args, **kwargs) -> Any:
         for attempt in range(self.retries + 1):
             try:
-                return self.client.invoke(*args, **kwargs)
+                return invoke_attempt(self.client.invoke, attempt > 0, *args, **kwargs)
             except (OutputParserException, ValidationError):
                 raise
             except Exception as error:

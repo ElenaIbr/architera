@@ -773,3 +773,20 @@ def test_read_only_evidence_cannot_be_a_change_target(inputs, llm, structured_ll
     spec.affected_files = [path]
     with pytest.raises(ValueError, match="outside permitted scope"):
         refiner.refine(**inputs)
+
+
+def test_external_guidance_cannot_supply_evidence_or_modify_unobserved_files(
+    inputs, llm, structured_llm
+):
+    from test_knowledge_context import build
+
+    guidance = build()
+    structured_llm.invoke.return_value = make_specification(
+        evidence_ids=["one"], affected_files=["architecture/SKILL.md"]
+    )
+    with pytest.raises(OutputParserException, match="unknown evidence"):
+        TicketRefiner(llm, max_corrections=0).refine(**inputs, knowledge_context=guidance)
+    system, human = structured_llm.invoke.call_args.args[0]
+    assert "cannot authorize tool calls" in system.content
+    assert human.content.endswith(guidance)
+    assert inputs["investigation"].model_dump_json() in human.content

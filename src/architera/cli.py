@@ -16,6 +16,9 @@ from rich.text import Text
 
 from architera.export.scoped_exporter import ScopedReportExporter
 from architera.export.strategic_exporter import StrategicReportExporter
+from architera.export.usage import summary as usage_summary
+from architera.knowledge.cli import app as knowledge_app
+from architera.knowledge.context import KnowledgeUnavailable, retrieve_knowledge
 from architera.llm.factory import LLMConfigurationError, create_llm, load_settings
 from architera.models.planning.request import ModernizationRequest
 from architera.repository.resolver import RepositoryURLError, resolve_repository, validate_source
@@ -37,6 +40,10 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
+
+
+# Register commands for managing the local knowledge base.
+app.add_typer(knowledge_app, name="knowledge")
 
 
 @app.callback()
@@ -204,6 +211,9 @@ def roadmap(
     output: Annotated[
         Path, typer.Option("--output", "-o", help="Roadmap output directory.")
     ] = Path(".architera"),
+    with_knowledge: Annotated[
+        bool, typer.Option("--with-knowledge", help="Use cached Android guidance in LLM requests.")
+    ] = False,
     allow_structural_summary: Annotated[
         bool,
         typer.Option(
@@ -251,7 +261,7 @@ def roadmap(
                 allow_structural_summary=allow_structural_summary,
             )
 
-            # Create an isolated directory for this execution.
+            knowledge_context = _prepare_knowledge(with_knowledge, snapshot, run_info.request)
             directory = _create_run_directory(
                 output,
                 snapshot.repository_name,
@@ -268,6 +278,7 @@ def roadmap(
                     settings,
                     llm,
                     resume=False,
+                    knowledge_context=knowledge_context,
                 )
 
 
@@ -290,6 +301,9 @@ def run(
     max_revisions: Annotated[
         int, typer.Option(min=0, help="Global budget for ticket revisions.")
     ] = 2,
+    with_knowledge: Annotated[
+        bool, typer.Option("--with-knowledge", help="Use cached Android guidance in LLM requests.")
+    ] = False,
     allow_structural_summary: Annotated[
         bool,
         typer.Option(
@@ -371,6 +385,7 @@ def run(
                 max_revisions,
             )
 
+            knowledge_context = _prepare_knowledge(with_knowledge, snapshot, run_info.request)
             directory = _create_run_directory(
                 output,
                 snapshot.repository_name,
@@ -386,6 +401,7 @@ def run(
                     settings,
                     llm,
                     resume=False,
+                    knowledge_context=knowledge_context,
                 )
 
 
@@ -479,6 +495,7 @@ def _errors(debug):
         raise
 
     except (
+        KnowledgeUnavailable,
         LLMConfigurationError,
         RepositoryURLError,
         RecoveryError,
@@ -508,6 +525,21 @@ def _errors(debug):
     raise typer.Exit(1) from None
 
 
+def _prepare_knowledge(enabled, snapshot, request=None):
+    """Only new Android runs may consult the local index."""
+    if not enabled:
+        return None
+    if snapshot.android is None:
+        typer.echo("Skipping knowledge retrieval. No Android project detected.")
+        return None
+    context = retrieve_knowledge(request)
+    if context:
+        typer.echo("Cached Android guidance may be sent to the configured LLM.")
+    else:
+        typer.echo("No matching guidance fits the knowledge budget.")
+    return context
+
+
 def _execute(
     output_dir,
     root,
@@ -517,11 +549,11 @@ def _execute(
     llm,
     *,
     resume,
+    knowledge_context=None,
 ):
     """Execute or resume modernization and display the appropriate results."""
 
     typer.echo(f"Run directory: {output_dir}")
-
     # Select the report exporter using the persistent workflow type.
     # The same selection is applied to new and resumed executions.
     exporter = StrategicReportExporter() if info.is_strategic else ScopedReportExporter()
@@ -538,6 +570,7 @@ def _execute(
             llm,
             exporter,
             resume=resume,
+            knowledge_context=knowledge_context,
         )
 
     except RunFailure as error:
@@ -546,6 +579,10 @@ def _execute(
             info,
             output_dir,
         )
+
+    finally:
+        if info._usage is not None:
+            typer.echo(usage_summary(info._usage))
 
     # Each workflow has a different result structure and summary.
     if info.is_strategic:

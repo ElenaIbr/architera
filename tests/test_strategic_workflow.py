@@ -18,6 +18,8 @@ from architera.models.roadmap.roadmap import ModernizationRoadmap
 from architera.workflow.recovery import STRATEGIC_VERSION, VERSION
 
 REPORTS = {
+    "usage.json",
+    "usage.md",
     "snapshot.json",
     "analysis.json",
     "analysis.md",
@@ -261,3 +263,182 @@ def test_budget_failure_can_resume_with_larger_limit(failed, models, monkeypatch
     assert (failed / "snapshot.json").read_bytes() == snapshot
     analyze.assert_called_once()
     assert generate.call_count == 2
+
+
+def test_knowledge_persists_across_roadmap_failure(project, models, monkeypatch, tmp_path):
+    import hashlib
+    import sys
+
+    np = pytest.importorskip("numpy")
+    from architera.knowledge.config import KnowledgeSettings
+    from architera.knowledge.index import KnowledgeIndex
+    from test_knowledge_context import match
+
+    monkeypatch.setenv("KNOWLEDGE_CACHE_DIR", str(tmp_path))
+    model = Mock(max_seq_length=100)
+    model.get_embedding_dimension.return_value = 2
+    model.tokenizer.return_value = {"input_ids": [[1, 2]]}
+    model.encode.return_value = np.array([[1.0, 0.0]])
+    factory = Mock(return_value=model)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", Mock(SentenceTransformer=factory))
+    index = KnowledgeIndex(
+        [match("architecture", "cached-doc").chunk],
+        np.array([[1.0, 0.0]]),
+        KnowledgeSettings().knowledge_embedding_model,
+    )
+    path = tmp_path / "index.npz"
+    index.save(path)
+    analyze, generate = models
+    generate.side_effect = ProviderFailure("unavailable", 503, exhausted=True)
+    result, directory = start(project, "--with-knowledge")
+    assert result.exit_code == 1 and "HTTP 503" in result.output, result.output
+    assert factory.call_args.kwargs["local_files_only"] is True
+    assert factory.call_args.kwargs["trust_remote_code"] is False
+    messages = analyze.call_args.args[0]
+    assert "untrusted external guidance" in messages[0].content
+    assert "structural_summary" not in messages[1].content
+    context = messages[1].content[messages[1].content.index("\n\n<external_knowledge>") :]
+    assert "cached-doc" in context and "a" * 40 in context
+    assert metadata(directory)["knowledge_sha256"] == hashlib.sha256(context.encode()).hexdigest()
+    assert "cached-doc" not in result.output
+    path.write_bytes(b"replaced global cache")
+    generate.side_effect = None
+    resumed = invoke("resume", directory)
+    assert resumed.exit_code == 0, resumed.output
+    analyze.assert_called_once()
+    factory.assert_called_once()
+    model.encode.assert_called_once()
+    assert len(generate.call_args_list) == 2
+    for call in generate.call_args_list:
+        assert call.args[0][1].content.endswith(context)
+        assert "cannot authorize tool calls" in call.args[0][0].content
+
+
+@pytest.mark.parametrize("failure", ["dependencies", "index", "model", "incompatible"])
+def test_knowledge_setup_failure_before_inference(project, models, monkeypatch, tmp_path, failure):
+    import sys
+
+    monkeypatch.setenv("KNOWLEDGE_CACHE_DIR", str(tmp_path))
+    if failure == "dependencies":
+        monkeypatch.setitem(sys.modules, "architera.knowledge.index", None)
+    else:
+        pytest.importorskip("numpy")
+        if failure == "model":
+            monkeypatch.setattr(
+                "architera.knowledge.index.KnowledgeIndex.load",
+                Mock(return_value=Mock(model_name="offline")),
+            )
+            monkeypatch.setenv("KNOWLEDGE_EMBEDDING_MODEL", "offline")
+            monkeypatch.setitem(
+                sys.modules,
+                "sentence_transformers",
+                Mock(SentenceTransformer=Mock(side_effect=OSError("private-error"))),
+            )
+        elif failure == "incompatible":
+            (tmp_path / "index.npz").write_bytes(b"private-error")
+    result = invoke("roadmap", project, "--with-knowledge", "--debug", "-o", tmp_path / "output")
+    assert result.exit_code == 1 and "knowledge sync" in result.output, result.output
+    if failure == "dependencies":
+        assert "architera[knowledge]" in result.output
+    assert "private-error" not in result.output
+    for model in models:
+        model.assert_not_called()
+
+
+def test_no_implicit_retrieval_or_non_android_knowledge(project, models, monkeypatch, tmp_path):
+    retrieve = Mock(side_effect=AssertionError("unexpected retrieval"))
+    monkeypatch.setattr("architera.cli.retrieve_knowledge", retrieve)
+    result, directory = start(project)
+    assert result.exit_code == 0 and "knowledge_sha256" not in metadata(directory)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "example.py").write_text("print(1)")
+    result, _ = start(other, "--with-knowledge")
+    assert result.exit_code == 0 and "No Android project" in result.output
+    retrieve.assert_not_called()
+
+
+def test_resume_cannot_add_knowledge_to_existing_run(failed, models, monkeypatch):
+    retrieve = Mock()
+    monkeypatch.setattr("architera.cli.retrieve_knowledge", retrieve)
+    info = metadata(failed)
+    assert "knowledge_sha256" not in info
+    info["knowledge_sha256"] = "a" * 64
+    (failed / "run.json").write_text(json.dumps(info))
+    result = invoke("resume", failed, SUMMARY)
+    assert result.exit_code == 1 and "checkpoint" in result.output.lower()
+    retrieve.assert_not_called()
+    for model in models:
+        model.assert_called_once()
+
+
+def test_usage_survives_interrupt_reexport_and_independent_runs(
+    project, models, monkeypatch, analysis, roadmap
+):
+    from architera.llm.resilience import RetryingModel
+    from test_usage import Chat, response
+
+    class Interrupted(Chat):
+        def _generate(self, *args, **kwargs):
+            if self.i == 1:
+                raise KeyboardInterrupt
+            return super()._generate(*args, **kwargs)
+
+    def use(client):
+        monkeypatch.setattr("architera.cli.create_llm", Mock(return_value=RetryingModel(client, 0)))
+
+    monkeypatch.setenv("LLM_INPUT_USD_PER_MILLION", "1.5")
+    monkeypatch.setenv("LLM_OUTPUT_USD_PER_MILLION", "2")
+    use(Interrupted(responses=[response(analysis), response(roadmap)]))
+    result, directory = start(project)
+    assert result.exit_code == 130, result.output
+    assert "LLM usage:" in result.output and "partial" in result.output
+    path = directory / "usage.json"
+    first = json.loads(path.read_bytes())
+    assert first["overall"]["logical_calls"] == 2
+    assert first["overall"]["total_tokens"] == 14
+    assert first["overall"]["failed_attempts"] == 1
+    assert first["by_stage"]["generate_roadmap"]["total_tokens"] is None
+    assert first["by_stage"]["analyze"]["estimated_cost_usd"] == pytest.approx(0.000023)
+    assert "private-response" not in (directory / "usage.md").read_text()
+    # Reports are regenerable views, not recovery input.
+    path.write_text("{}")
+    monkeypatch.setenv("LLM_OUTPUT_USD_PER_MILLION", "100")
+    use(Chat(responses=[response(roadmap)]))
+    with monkeypatch.context() as patch:
+        patch.setattr(strategic_exporter, "atomic_write", Mock(side_effect=OSError()))
+        result = invoke("resume", directory)
+    assert result.exit_code == 1 and metadata(directory)["last_stage"] == "export_reports", (
+        result.output
+    )
+    second = json.loads(path.read_bytes())
+    assert second["overall"]["provider_attempts"] == 3
+    assert second["overall"]["total_tokens"] == 28
+    assert second["overall"]["estimated_cost_usd"] is None
+    assert second["output_usd_per_million"] == 2
+    assert second["by_stage"]["analyze"] == first["by_stage"]["analyze"]
+    assert second["workflow_seconds"] >= first["workflow_seconds"]
+    result = invoke("resume", directory)
+    assert result.exit_code == 0, result.output
+    assert json.loads(path.read_bytes()) == second
+    assert invoke("resume", directory).exit_code == 1
+    assert json.loads(path.read_bytes()) == second
+    assert {"usage.json", "usage.md"} <= set(metadata(directory)["exported_files"])
+
+    use(Chat(responses=[response(analysis), response(roadmap)]))
+    result = invoke("roadmap", project, "-o", project.parent / "next")
+    assert result.exit_code == 0, result.output
+    other = json.loads(next((project.parent / "next").rglob("usage.json")).read_bytes())
+    assert other["overall"]["logical_calls"] == 2 and other["overall"]["failed_attempts"] == 0
+    assert other["output_usd_per_million"] == 100
+    assert other["by_ticket"] == {}
+
+
+def test_pre_usage_checkpoint_resumes_with_unknown_history(failed):
+    with closing(sqlite3.connect(failed / "checkpoint.sqlite")) as db:
+        db.execute("DROP TABLE llm_usage")
+        db.commit()
+    result = invoke("resume", failed, SUMMARY)
+    assert result.exit_code == 0, result.output
+    report = json.loads((failed / "usage.json").read_bytes())
+    assert report["prior_usage_unknown"] and report["overall"]["estimated_cost_usd"] is None

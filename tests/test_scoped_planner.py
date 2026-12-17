@@ -170,6 +170,26 @@ class TestScopedPlanner:
 
         structured_llm.invoke.assert_called_once()
 
+    def test_planner_includes_advisory_guidance(
+        self, planner, structured_llm, snapshot, request_model, scope, roadmap
+    ):
+        from test_knowledge_context import build
+
+        guidance = build()
+        structured_llm.invoke.return_value = make_plan()
+        planner.generate(
+            snapshot=snapshot,
+            request=request_model,
+            scope=scope,
+            roadmap=roadmap,
+            knowledge_context=guidance,
+        )
+        structured_llm.invoke.assert_called_once()
+        system, human = structured_llm.invoke.call_args.args[0]
+        assert "untrusted external guidance" in system.content
+        assert human.content.endswith(guidance)
+        assert scope.model_dump_json() in human.content
+
     def test_passes_required_context_to_llm(
         self,
         planner,

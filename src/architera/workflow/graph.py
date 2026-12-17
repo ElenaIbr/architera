@@ -223,6 +223,7 @@ class StrategicModernizationWorkflow:
         snapshot: RepositorySnapshot,
         *,
         allow_structural_summary: bool = False,
+        knowledge_context: str | None = None,
         thread_id: str | None = None,
     ) -> StrategicWorkflowState:
         """Analyze architecture and generate a global modernization roadmap."""
@@ -236,6 +237,9 @@ class StrategicModernizationWorkflow:
 
         # Associate execution with a persistent checkpoint when requested.
         config = {"configurable": {"thread_id": thread_id}} if thread_id else None
+
+        if knowledge_context is not None:
+            initial_state["knowledge_context"] = knowledge_context
 
         return self.graph.invoke(
             initial_state,
@@ -287,6 +291,7 @@ class ScopedModernizationWorkflow:
         allow_source_access: bool = False,
         allow_structural_summary: bool = False,
         max_revisions: int = 2,
+        knowledge_context: str | None = None,
         thread_id: str | None = None,
     ) -> ScopedWorkflowState:
         """Execute a scoped modernization iteration."""
@@ -326,6 +331,9 @@ class ScopedModernizationWorkflow:
             "status": "running",
             "termination_reason": None,
         }
+
+        if knowledge_context is not None:
+            initial_state["knowledge_context"] = knowledge_context
 
         return self.graph.invoke(
             initial_state,

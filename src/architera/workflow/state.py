@@ -62,6 +62,7 @@ class RepositoryWorkflowState(TypedDict):
     # Deterministic repository snapshot collected before execution.
 
     snapshot: RepositorySnapshot
+    knowledge_context: NotRequired[str]
 
     # Explicit permission to transmit repository-wide
     # structural summaries to the configured LLM.

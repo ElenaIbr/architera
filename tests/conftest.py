@@ -7,6 +7,7 @@ import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from architera.context.budget import ContextBudget
+from architera.knowledge.config import KnowledgeSettings
 from architera.llm.config import LLMSettings
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.roadmap.roadmap import ModernizationRoadmap
@@ -15,6 +16,9 @@ from architera.models.snapshot import RepositorySnapshot
 
 @pytest.fixture(autouse=True)
 def offline_settings(monkeypatch):
+    monkeypatch.setitem(KnowledgeSettings.model_config, "env_file", None)
+    for key in KnowledgeSettings.model_fields:
+        monkeypatch.delenv(key.upper(), raising=False)
     monkeypatch.setitem(ContextBudget.model_config, "env_file", None)
     for key in ContextBudget.model_fields:
         monkeypatch.delenv(f"CONTEXT_{key.upper()}", raising=False)

@@ -34,6 +34,11 @@ from architera.workflow.state import (
 BUDGET_EXHAUSTED = "The global ticket revision budget is exhausted."
 
 
+def _knowledge(state: StrategicWorkflowState | ScopedWorkflowState) -> dict[str, str]:
+    context = state.get("knowledge_context")
+    return {"knowledge_context": context} if context else {}
+
+
 class StrategicWorkflowNodes:
     """Coordinate architecture analysis and strategic modernization.
 
@@ -63,6 +68,7 @@ class StrategicWorkflowNodes:
                 "allow_structural_summary",
                 False,
             ),
+            **_knowledge(state),
         )
 
         # Return only the updated state fields.
@@ -78,6 +84,7 @@ class StrategicWorkflowNodes:
         roadmap = self.roadmap_generator.generate(
             snapshot=state["snapshot"],
             analysis=state["analysis"],
+            **_knowledge(state),
         )
 
         return {"roadmap": roadmap}
@@ -153,6 +160,7 @@ class ScopedWorkflowNodes:
             scope=state["scope"],
             analysis=state.get("analysis"),
             roadmap=state.get("roadmap"),
+            **_knowledge(state),
         )
 
         # A valid modernization plan may contain no actionable changes.
@@ -372,6 +380,7 @@ class ScopedWorkflowNodes:
                 versions=build_versions(state["snapshot"]),
                 feedback=state["revision_feedback"].get(ticket.id),
                 previous_ticket=state["refined_tickets"].get(ticket.id),
+                **_knowledge(state),
             )
 
         except OutputParserException as error:

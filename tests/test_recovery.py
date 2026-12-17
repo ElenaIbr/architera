@@ -423,3 +423,87 @@ def test_no_credentials_in_request(offline, tmp_path):
     assert all(
         KEY.encode() not in path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()
     )
+
+
+def test_scoped_knowledge_is_reused_only_for_planning_and_refinement(
+    offline, tmp_path, nodes, monkeypatch
+):
+    from test_knowledge_context import build
+
+    (tmp_path / "build.gradle").write_text("plugins { id 'com.android.application' }")
+    manifest = tmp_path / "src/main/AndroidManifest.xml"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text("<manifest/>")
+    context = build()
+    retrieve = Mock(return_value=context)
+    monkeypatch.setattr("architera.cli.retrieve_knowledge", retrieve)
+    nodes.refiner.refine.side_effect = [ProviderFailure("unavailable", 503), make_refined()]
+    result = invoke(*offline, "--with-knowledge", "--focus", "Hilt", "--goal", "Compose")
+    assert result.exit_code == 1 and "architera resume" in result.output, result.output
+    request = retrieve.call_args.args[0]
+    assert (request.focus, request.goal) == ("Hilt", "Compose")
+    directory = next(tmp_path.rglob("checkpoint.sqlite")).parent
+    retrieve.side_effect = AssertionError("must not retrieve during resume")
+    assert invoke("resume", str(directory)).exit_code == 1
+    resumed = invoke("resume", str(directory), "--allow-source-access")
+    assert resumed.exit_code == 0, resumed.output
+    retrieve.assert_called_once()
+    nodes.planner.generate.assert_called_once()
+    assert nodes.planner.generate.call_args.kwargs["knowledge_context"] == context
+    assert nodes.refiner.refine.call_count == 2
+    for call in nodes.refiner.refine.call_args_list:
+        assert call.kwargs["knowledge_context"] == context
+    for method in (
+        nodes.scope_resolver.resolve,
+        nodes.decomposer.decompose,
+        nodes.investigator.investigate,
+        nodes.individual_evaluator.evaluate,
+        nodes.batch_evaluator.evaluate,
+    ):
+        method.assert_called_once()
+        assert "knowledge_context" not in method.call_args.kwargs
+
+
+def test_scoped_run_without_knowledge_dependencies(offline, tmp_path, monkeypatch, nodes):
+    (tmp_path / "build.gradle").write_text("plugins { id 'com.android.application' }")
+    for name in ("numpy", "sentence_transformers", "architera.knowledge.index"):
+        monkeypatch.setitem(sys.modules, name, None)
+    result = invoke(*offline)
+    assert result.exit_code == 0, result.output
+    assert "knowledge_context" not in nodes.planner.generate.call_args.kwargs
+    assert "knowledge_context" not in nodes.refiner.refine.call_args.kwargs
+    assert "knowledge_sha256" not in json.loads(next(tmp_path.rglob("run.json")).read_bytes())
+
+
+def test_scoped_ticket_usage_survives_repeated_refinement(offline, tmp_path, nodes, monkeypatch):
+    from architera.llm.resilience import RetryingModel
+    from test_usage import response
+
+    monkeypatch.setattr("architera.llm.resilience.time.sleep", Mock())
+    provider = Mock()
+    provider.invoke.side_effect = [TimeoutError(), response(), response()]
+    model = RetryingModel(provider, 1)
+
+    def refine(ticket, **kwargs):
+        model.invoke("private-prompt")
+        return make_refined(ticket)
+
+    nodes.refiner.refine.side_effect = refine
+    nodes.individual_evaluator.evaluate.side_effect = [
+        make_evaluation(issues=[make_issue(action="revise_ticket")]),
+        make_evaluation(),
+    ]
+    result = invoke(*offline, "--max-revisions", "1")
+    assert result.exit_code == 0, result.output
+    path = next(tmp_path.rglob("usage.json"))
+    data = json.loads(path.read_text())
+    row = data["by_ticket"]["T01"]
+    assert row == data["by_stage"]["refine_ticket"] == data["overall"]
+    assert row["provider_attempts"] == 3 and row["logical_calls"] == 2
+    assert row["retries"] == row["failed_attempts"] == 1
+    assert row["total_tokens"] == 28 and row["availability"] == "partial"
+    assert "T01" in path.with_suffix(".md").read_text()
+    assert "private-" not in path.read_text()
+    assert {"usage.json", "usage.md"} <= set(
+        json.loads((path.parent / "run.json").read_text())["exported_files"]
+    )

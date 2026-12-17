@@ -3,19 +3,22 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, PrivateAttr, TypeAdapter, ValidationError
 
 from architera.codebase.access import RepositoryAccess
 from architera.codebase.policy import AccessPolicy
 from architera.codebase.tools import CodebaseTools
+from architera.export.usage import export_usage
 from architera.llm.config import LLMSettings
 from architera.llm.factory import PROVIDER_KEYS
 from architera.llm.resilience import ProviderFailure, classify
+from architera.llm.usage import UsageReport, UsageSession, active_usage
 from architera.models.planning.request import ModernizationRequest
 from architera.models.snapshot import RepositorySnapshot
 from architera.planning.validator import ScopeValidator
@@ -134,6 +137,9 @@ class RunMetadata(BaseModel):
     workflow version, model configuration and permissions.
     """
 
+    # Transient CLI summary, excluded from persistent checkpoint identity.
+    _usage: UsageReport | None = PrivateAttr(default=None)
+
     # Repository and workflow identity.
 
     run_id: str = Field(pattern=r"^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}$")
@@ -146,6 +152,8 @@ class RunMetadata(BaseModel):
 
     fingerprint: str
     snapshot_sha256: str
+    # Omit for pre-knowledge runs to preserve their exact checkpoint identity.
+    knowledge_sha256: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
     # Scoped modernization request.
     # Strategic modernization does not require a scoped request.
@@ -473,6 +481,10 @@ def load_run(
         raise RecoveryError("Missing or invalid run metadata or snapshot.") from error
 
 
+def _knowledge_digest(context: str | None) -> str | None:
+    return hashlib.sha256(context.encode()).hexdigest() if context is not None else None
+
+
 def validate_strategic_state(
     saved,
     run: RunMetadata,
@@ -489,6 +501,7 @@ def validate_strategic_state(
     # the next scheduled stage of the strategic graph.
     if (
         state["snapshot"] != snapshot
+        or _knowledge_digest(state.get("knowledge_context")) != run.knowledge_sha256
         or state["allow_structural_summary"] != run.structural_summary_enabled
         or len(saved.next) > 1
         or set(saved.next) - STRATEGIC_STAGES
@@ -545,6 +558,7 @@ def validate_scoped_state(
     # revision history and the current position in the scoped graph.
     if (
         state["snapshot"] != snapshot
+        or _knowledge_digest(state.get("knowledge_context")) != run.knowledge_sha256
         or state["repository_root"] != root
         or state["request"] != run.request
         or state["allow_source_access"] != run.source_access_enabled
@@ -665,10 +679,13 @@ def execute(
     exporter,
     *,
     resume=False,
+    knowledge_context: str | None = None,
 ):
     """Execute modernization and record initialization failures."""
 
     keys = credentials(settings)
+    if not resume:
+        run.knowledge_sha256 = _knowledge_digest(knowledge_context)
 
     try:
         return _execute_graph(
@@ -679,7 +696,9 @@ def execute(
             keys,
             llm,
             exporter,
+            settings=settings,
             resume=resume,
+            knowledge_context=knowledge_context,
         )
 
     except RunFailure:
@@ -723,6 +742,8 @@ def _execute_graph(
     exporter,
     *,
     resume,
+    settings,
+    knowledge_context,
 ):
     """Execute or resume the selected modernization graph."""
 
@@ -798,6 +819,12 @@ def _execute_graph(
                     "Missing, damaged or incompatible workflow checkpoint."
                 ) from error
 
+        run._usage = saver.load_usage()
+        if run._usage is None:
+            run._usage = UsageReport.start(settings, resume=resume)
+            saver.save_usage(run._usage)
+        execute_stages = not resume or bool(saved.next)
+        session = UsageSession(run._usage, saver.save_usage)
         run.execution_status = "running"
         run.failure_category = None
 
@@ -808,6 +835,7 @@ def _execute_graph(
 
         # Register a progress listener for the current execution.
         token = stage_listener.set(mark)
+        usage_token = active_usage.set(session)
 
         try:
             if not resume:
@@ -818,6 +846,7 @@ def _execute_graph(
                         snapshot=snapshot,
                         allow_structural_summary=(run.structural_summary_enabled),
                         thread_id=run.run_id,
+                        knowledge_context=knowledge_context,
                     )
 
                 else:
@@ -830,6 +859,7 @@ def _execute_graph(
                         allow_source_access=(run.source_access_enabled),
                         allow_structural_summary=(run.structural_summary_enabled),
                         thread_id=run.run_id,
+                        knowledge_context=knowledge_context,
                     )
 
             elif saved.next:
@@ -841,6 +871,8 @@ def _execute_graph(
                     durability="sync",
                 )
 
+            if execute_stages:
+                session.finish()
             # If the graph has already completed but report export failed,
             # resume skips model execution and proceeds directly to export.
             with stage("export_reports") as metrics:
@@ -873,6 +905,7 @@ def _execute_graph(
                     state=state,
                     output_dir=directory,
                     recovery=run.model_dump(mode="json"),
+                    usage=run._usage,
                     keys=keys,
                 )
 
@@ -904,6 +937,13 @@ def _execute_graph(
                 keys,
             )
 
+            # A secondary reporting failure must not mask the original failure.
+            if execute_stages:
+                with suppress(OSError, sqlite3.Error, RecoveryError):
+                    session.finish()
+            with suppress(OSError, RecoveryError):
+                export_usage(run._usage, directory, keys)
+
             # Determine whether the interrupted or failed execution
             # has a usable checkpoint that can be resumed safely.
             try:
@@ -927,4 +967,5 @@ def _execute_graph(
 
         finally:
             # Always remove the progress listener after execution.
+            active_usage.reset(usage_token)
             stage_listener.reset(token)

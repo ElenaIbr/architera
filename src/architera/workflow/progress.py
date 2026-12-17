@@ -12,6 +12,8 @@ from rich.console import Console
 from rich.status import Status
 from rich.text import Text
 
+from architera.llm.usage import stage_context
+
 logger = logging.getLogger(__name__)
 
 stage_listener: ContextVar[Callable[[str], None] | None] = ContextVar(
@@ -144,6 +146,7 @@ def stage(name: str, *, ticket_id: str | None = None):
     logger.info(
         "stage=%s event=start", name, extra={**extra, "event": "start", "metrics": details.copy()}
     )
+    token = stage_context.set((name, details.get("ticket_id")))
     try:
         yield details
     except Exception:
@@ -155,6 +158,8 @@ def stage(name: str, *, ticket_id: str | None = None):
             extra={**extra, "event": "failed", "elapsed": elapsed},
         )
         raise
+    finally:
+        stage_context.reset(token)
     fields = " ".join(
         f'{key}="{value}"' if key == "title" else f"{key}={value}" for key, value in details.items()
     )

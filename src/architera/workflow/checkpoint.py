@@ -15,6 +15,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langgraph.checkpoint.serde.types import ERROR
 from langgraph.checkpoint.sqlite import SqliteSaver
 
+from architera.llm.usage import UsageReport
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.evaluation.scoped import (
     BatchEvaluationResult,
@@ -182,6 +183,23 @@ class StateJSON:
 
 class RunSaver(SqliteSaver):
     """Never save LangGraph's raw exception repr as a pending write."""
+
+    def load_usage(self) -> UsageReport | None:
+        # Keep counters independent of replayed graph state, including failed attempts.
+        with self.cursor() as cursor:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS llm_usage "
+                "(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, payload BLOB NOT NULL)"
+            )
+            row = cursor.execute("SELECT kind, payload FROM llm_usage WHERE id=1").fetchone()
+        if row is None:
+            return None
+        return UsageReport.model_validate(self.serde.loads_typed(row), strict=True)
+
+    def save_usage(self, report: UsageReport) -> None:
+        data = self.serde.dumps_typed(report.model_dump(mode="json", exclude_computed_fields=True))
+        with self.cursor() as cursor:
+            cursor.execute("INSERT OR REPLACE INTO llm_usage VALUES (1, ?, ?)", data)
 
     def put_writes(self, config, writes, task_id, task_path=""):
         safe = [(channel, value) for channel, value in writes if channel != ERROR]

@@ -60,6 +60,7 @@ class ScopedPlanner:
         scope: ResolvedScope,
         analysis: ArchitectureAnalysis | None = None,
         roadmap: ModernizationRoadmap | None = None,
+        knowledge_context: str | None = None,
     ) -> ScopedModernizationPlan:
         """Generate a validated scoped modernization plan.
 
@@ -96,6 +97,7 @@ class ScopedPlanner:
                 correction_context,
                 ScopedModernizationPlan,
                 self.budget,
+                knowledge_context=knowledge_context,
             )
 
             try:

@@ -9,6 +9,9 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from architera.knowledge.context import knowledge_variants
+from architera.prompts.loader import load_prompt
+
 logger = logging.getLogger("architera.workflow.progress")
 
 
@@ -91,6 +94,8 @@ def fit_messages(
     correction: str,
     schema: type[BaseModel],
     budget: ContextBudget,
+    *,
+    knowledge_context: str | None = None,
 ) -> list[BaseMessage]:
     """Try progressively leaner complete inputs before spending a model call."""
     limit = budget.limit(stage)
@@ -101,9 +106,25 @@ def fit_messages(
         total = measure(messages, definitions)
         if level == 0:
             original = total
-        if total <= limit:
-            report(stage, original, total, limit, level, omitted)
-            return messages
+        if total > limit:
+            continue
+        # Freeze the best fitting repository view before considering optional guidance.
+        if knowledge_context:
+            guarded = SystemMessage(content=system + "\n\n" + load_prompt("external_knowledge"))
+            for guidance, dropped in knowledge_variants(knowledge_context):
+                if not guidance:
+                    omitted += dropped
+                    break
+                candidate = [guarded, HumanMessage(content=context + guidance + correction)]
+                measured = measure(candidate, definitions)
+                if not dropped:
+                    original += measured - total
+                if measured <= limit:
+                    messages, total = candidate, measured
+                    omitted += dropped
+                    break
+        report(stage, original, total, limit, level, omitted)
+        return messages
     if original:
         report(stage, original, total, limit, level, omitted)
     raise ContextBudgetError(

@@ -103,6 +103,7 @@ class TicketRefiner:
         versions: dict[str, str] | None = None,
         feedback: list[EvaluationIssue] | None = None,
         previous_ticket: RefinedTicket | None = None,
+        knowledge_context: str | None = None,
     ) -> RefinedTicket:
         """Generate a validated specification for an investigated ticket."""
         self._validate_inputs(
@@ -155,6 +156,7 @@ class TicketRefiner:
                 correction_context,
                 TicketSpecification,
                 self.budget,
+                knowledge_context=knowledge_context,
             )
 
             try:

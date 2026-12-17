@@ -10,6 +10,8 @@ from pydantic import BaseModel
 
 from architera.export.json_exporter import JsonExporter
 from architera.export.markdown_exporter import MarkdownExporter
+from architera.export.usage import export_usage
+from architera.llm.usage import UsageReport
 from architera.workflow.checkpoint import atomic_write, guard
 from architera.workflow.state import StrategicWorkflowState
 
@@ -38,6 +40,7 @@ class StrategicReportExporter:
         output_dir: Path,
         *,
         recovery: dict | None = None,
+        usage: UsageReport | None = None,
         keys: tuple[bytes, ...] = (),
     ) -> list[Path]:
         """Generate reports and publish completion metadata last."""
@@ -51,6 +54,8 @@ class StrategicReportExporter:
                 staged = self.export(
                     state,
                     staging_dir,
+                    usage=usage,
+                    keys=keys,
                 )
 
                 metadata = json.loads((staging_dir / "run.json").read_bytes())
@@ -88,6 +93,9 @@ class StrategicReportExporter:
             state,
             output_dir,
         )
+
+        if usage is not None:
+            exported.extend(export_usage(usage, output_dir, keys))
 
         # Build workflow-specific report metadata.
         metadata = self._build_metadata(state)

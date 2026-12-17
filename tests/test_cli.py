@@ -26,7 +26,8 @@ def test_help():
 
 
 def test_only_supported_commands_are_registered():
-    assert set(get_command(app).commands) == {"scan", "roadmap", "run", "resume"}
+    assert set(get_command(app).commands) == {"scan", "roadmap", "run", "resume", "knowledge"}
+    assert set(get_command(app).commands["knowledge"].commands) == {"sync"}
 
 
 def test_scan_local(tmp_path):

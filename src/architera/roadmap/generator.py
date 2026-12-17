@@ -37,6 +37,7 @@ class RoadmapGenerator:
         self,
         snapshot: RepositorySnapshot,
         analysis: ArchitectureAnalysis,
+        knowledge_context: str | None = None,
     ) -> ModernizationRoadmap:
         """Generate, validate and correct a modernization roadmap."""
 
@@ -65,6 +66,7 @@ class RoadmapGenerator:
                 correction_context,
                 ModernizationRoadmap,
                 self.budget,
+                knowledge_context=knowledge_context,
             )
 
             try:

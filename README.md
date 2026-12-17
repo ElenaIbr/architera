@@ -100,7 +100,7 @@ uv run architera scan .
 
 The last command scans the current directory and writes `.architera/<repository-name>-snapshot.json`. Git is required for remote clones and Git-aware discovery. Local directories also support filesystem scanning.
 
-## Configure a model for `run`
+## Configure a model for `run` and `roadmap`
 
 **Bring your own key (BYOK).** The CLI runs locally and uses your API credentials to contact the selected LLM provider directly. ArchItera operates no hosted backend and does not manage your credentials.
 
@@ -150,6 +150,30 @@ Set these optional limits in the environment or local `.env`. Environment variab
 Byte limits must be positive. ArchItera measures UTF-8 messages including prompts, feedback, tool history and available schemas or tool definitions. Provider formatting and tokenization vary, so these limits cannot guarantee a model's context window.
 
 To fit a request, ArchItera drops optional strategic advice, examples and optional structural detail as needed. It preserves user constraints, dependencies and verified evidence. If required input still exceeds a limit, the stage stops before sending that request. Use `--debug` to see stage sizes, limits, compaction levels and omission counts. Adjust limits and resume with the original permissions. Unfinished stages rebuild context using current settings. Completed stages keep their saved results.
+
+## Optional Android knowledge retrieval
+
+From this checkout, install the `knowledge` extra and build the local index. The first sync fetches the configured Git sources and may download the embedding model. Rebuild from cached documents with `--from-cache` to skip fetching the Git sources.
+
+```sh
+uv sync --locked --extra knowledge
+uv run --extra knowledge architera knowledge sync
+uv run --extra knowledge architera knowledge sync --from-cache
+```
+
+Opt in per run after configuring your LLM provider.
+
+```sh
+uv run --extra knowledge architera roadmap ../my-app --with-knowledge
+uv run --extra knowledge architera run ../my-app --focus "Checkout" --goal "Migrate to Jetpack Compose" --with-knowledge
+```
+
+The [source catalog](src/architera/rules/knowledge_sources.yaml) selects Markdown from [Android Agent Skills](https://github.com/android/skills) (official), [Agent Skills for Android](https://github.com/GuillemRoca/agent-skills-android) and [Android Ninja](https://github.com/Drjacky/claude-android-ninja) (community). Documents and the NumPy index live in `~/.cache/architera/knowledge` by default. Override this with `KNOWLEDGE_CACHE_DIR`. Sentence Transformers runs `sentence-transformers/multi-qa-MiniLM-L6-cos-v1` locally on CPU using its own model cache. Modernization commands require an existing index and cached model when retrieval is enabled for Android. They never sync or rebuild automatically.
+
+- `roadmap` uses general architecture guidance for analysis and roadmap generation. `run` matches the focus and goal to up to two technical topics for planning and ticket refinement. Unmatched requests use architecture guidance. Source investigation still requires `--allow-source-access`.
+- Retrieval runs once for detected Android projects. Keyword selection, path filters and section deduplication can miss relevant guidance. The cache reflects the last sync. Similarity does not establish applicability.
+- Selected excerpts and attribution may reach the configured LLM. They are untrusted advice and cannot establish repository facts or grant access. Defaults are four chunks (`KNOWLEDGE_TOP_K`) and 12,000 UTF-8 bytes (`KNOWLEDGE_MAX_CONTEXT_BYTES`). Each request drops whole chunks as needed to preserve repository evidence and correction feedback.
+- The private SQLite checkpoint stores the selected text with source revisions, paths, sections and licenses. `resume` reuses that selection without consulting the index. Available space can vary by stage and retry.
 
 ## Use the CLI
 
@@ -207,9 +231,24 @@ Each `roadmap` or `run` creates `<output>/<repository-name>/<UTC-timestamp>-<8-h
 | `draft_tickets` | Ticket objectives, investigation questions and prerequisites |
 | `investigations` | Findings and evidence references with raw evidence content omitted |
 | `tickets`, `evaluation` | Specifications, review status, unresolved dependencies, individual and batch checks |
+| `usage.json`, `usage.md` | Provider and model, token coverage, call and retry counts, timing and optional estimated cost |
 | `run.json` | Status, request, ticket counts, revision history and exported filenames |
 
 Ticket counts describe generation during this run. Implementation progress remains with your team. See [workflow outcomes](docs/architecture.md#workflow-outcomes) for partial results and exit codes.
+
+### LLM usage and timing
+
+`roadmap` and `run` print a usage summary and save `usage.json` and `usage.md` in the run directory. The reports group activity by workflow stage and, for investigation, refinement and individual evaluation, by ticket ID. Those groups overlap. Use `overall` for the run total. Batch evaluation belongs to its stage only.
+
+- A **logical call** is one model invocation. Investigation turns, structured summaries, corrections and revisions each count when they invoke the model. Local tool execution and local embeddings consume no tracked LLM calls.
+- A **provider attempt** is one execution at the provider wrapper, including each transport retry. Receiving a model response counts as a successful attempt even when parsing or validation subsequently fails. Internal provider processing is outside this measurement.
+- `workflow_seconds` measures active graph execution across sessions, including retry waits and local work. It excludes scanning, setup, time between sessions and report export. `llm_seconds` sums invocation durations, excluding retry waits.
+
+ArchItera records reported input, output, total, cached input, cache creation and reasoning tokens where available. Cache and reasoning details are breakdowns. Do not add them to the total. If the total is absent but both input and output are available, ArchItera sums them. Missing counts appear as `null` or **unknown**. Partial totals include only observed counts. Check `reported_attempts` for each field's coverage, especially after failures. No token counts are inferred from text length.
+
+**Optional cost estimate.** Set both `LLM_INPUT_USD_PER_MILLION` and `LLM_OUTPUT_USD_PER_MILLION` in the environment or local `.env` to the applicable USD prices for your configured model. The estimate multiplies each token count by its rate, adds the results and divides by one million. It uses flat rates without separate cache discounts, tiers or fees. Missing rates or incomplete input/output coverage leave cost unknown. This estimate is independent of provider billing.
+
+ArchItera saves aggregate counters and the original rates in the private SQLite checkpoint after each attempt. Resume adds only new attempts. Export retries reuse the saved totals. Runs started before tracking mark prior usage as unknown. Failed or interrupted runs publish available counters when possible. A sudden process exit may lose an in-flight attempt or the latest timing update. Usage tracking stores operational metadata only and sends no telemetry.
 
 ## Security and privacy
 
@@ -221,7 +260,7 @@ Ticket counts describe generation during this run. Implementation progress remai
 ## Current limitations
 
 - Android scanning uses heuristic static analysis. It can miss custom Gradle logic and misclassify code. ArchItera does not build the target, run its tests, measure coverage, or perform a security audit. Review all generated recommendations.
-- Large projects may exceed model context limits. Checkpoints recover a single run. They do not track implementation progress, retrieve documentation or modify code.
+- Large projects may exceed model context limits. Checkpoints recover a single run. They do not track implementation progress or modify code.
 - Persistent CLI runs require a local filesystem with POSIX locking and private permissions. Use direct paths without symlinks.
 
 ## Development checks
