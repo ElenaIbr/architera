@@ -550,6 +550,8 @@ class TestIndividualTicketEvaluator:
         messages = structured_llm.invoke.call_args.args[0]
         context = messages[1].content
 
+        assert context.count(individual_inputs["draft"].model_dump_json()) == 1
+        assert individual_inputs["investigation"].model_dump_json() in context
         assert "<original_draft>" in context
         assert "<investigation_result>" in context
         assert "<refined_ticket>" in context
@@ -558,6 +560,62 @@ class TestIndividualTicketEvaluator:
 
 
 class TestBatchEvaluator:
+    @pytest.fixture
+    def independent(self, batch_inputs):
+        del batch_inputs["roadmap"]
+        batch_inputs["plan"].changes[0].initiative_ids = []
+        batch_inputs["draft_batch"].tickets[0].initiative_ids = []
+        batch_inputs["batch"] = make_refined_batch(draft_batch=batch_inputs["draft_batch"])
+        return batch_inputs
+
+    def test_independent_batch(self, llm, structured_llm, independent):
+        structured_llm.invoke.return_value = make_assessment()
+        result = BatchEvaluator(llm=llm).evaluate(**independent)
+        assert result.passed and result.semantic_evaluated
+        assert result.all_issues == []
+        structured_llm.invoke.assert_called_once()
+        context = structured_llm.invoke.call_args.args[0][1].content
+        for field in ("request", "scope", "plan", "batch"):
+            assert independent[field].model_dump_json() in context
+        assert independent["draft_batch"].tickets[0].model_dump_json() in context
+        assert "<individual_evaluations>" in context
+        assert "<modernization_roadmap>" not in context
+
+    @pytest.mark.parametrize("with_roadmap", [False, True])
+    def test_rejects_matching_but_invalid_links(
+        self, llm, structured_llm, batch_inputs, with_roadmap
+    ):
+        if not with_roadmap:
+            del batch_inputs["roadmap"]
+        batch_inputs["plan"].changes[0].initiative_ids = ["INIT-999"]
+        batch_inputs["draft_batch"].tickets[0].initiative_ids = ["INIT-999"]
+        batch_inputs["batch"] = make_refined_batch(draft_batch=batch_inputs["draft_batch"])
+        result = BatchEvaluator(llm=llm).evaluate(**batch_inputs)
+        assert not result.passed and result.requires_human_review
+        assert any("roadmap" in issue.description for issue in result.issues)
+        structured_llm.invoke.assert_not_called()
+
+    def test_independent_revision_feedback(self, llm, structured_llm, independent):
+        structured_llm.invoke.return_value = make_assessment(
+            issues=[make_semantic_issue(action="revise_ticket")]
+        )
+        result = BatchEvaluator(llm=llm).evaluate(**independent)
+        assert not result.passed
+        assert result.tickets_requiring_revision == ["T01"]
+        structured_llm.invoke.assert_called_once()
+
+    def test_independent_parser_failure(self, llm, structured_llm, independent):
+        structured_llm.invoke.side_effect = OutputParserException("Invalid output")
+        result = BatchEvaluator(llm=llm).evaluate(**independent)
+        assert not result.passed and not result.semantic_evaluated
+        assert structured_llm.invoke.call_count == 2
+
+    def test_independent_provider_failure(self, llm, structured_llm, independent):
+        structured_llm.invoke.side_effect = RuntimeError("Unavailable")
+        with pytest.raises(RuntimeError, match="Unavailable"):
+            BatchEvaluator(llm=llm).evaluate(**independent)
+        structured_llm.invoke.assert_called_once()
+
     def test_passes_coherent_batch(self, llm, structured_llm, batch_inputs):
         structured_llm.invoke.return_value = make_assessment()
 

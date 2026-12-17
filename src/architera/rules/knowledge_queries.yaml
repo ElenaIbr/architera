@@ -1,0 +1,121 @@
+# Technical retrieval profiles for Android modernization.
+
+default_topic: architecture
+
+topics:
+  - id: modularization
+    keywords:
+      - modularization
+      - modularisation
+      - module
+      - modules
+      - module boundaries
+      - feature extraction
+      - independent feature
+      - separate feature
+      - monolithic
+      - multi-module
+      - multimodule
+    query: Android feature modularization Gradle module boundaries dependency rules
+    path_patterns:
+      - "*modularization*"
+      - "*architecture*"
+      - "*gradle*"
+      - "*design-patterns*"
+
+  - id: dependency_injection
+    keywords:
+      - dependency injection
+      - dependency inversion
+      - hilt
+      - dagger
+      - koin
+      - injection
+    query: Android dependency injection across feature modules and architectural layers
+    path_patterns:
+      - "*dependency-injection*"
+      - "*architecture*"
+      - "*modularization*"
+      - "*design-patterns*"
+      - "*hilt*"
+      - "*koin*"
+      - "*dagger*"
+
+  - id: architecture
+    keywords:
+      - architecture
+      - clean architecture
+      - mvvm
+      - mvi
+      - domain layer
+      - data layer
+      - presentation
+      - separation of concerns
+      - repository pattern
+    query: Android Clean Architecture separation of presentation domain data layers
+    path_patterns:
+      - "*architecture*"
+      - "*design-patterns*"
+      - "*modularization*"
+      - "*code-review*"
+
+  - id: testing
+    keywords:
+      - testing
+      - testability
+      - unit tests
+      - integration tests
+      - regression tests
+      - test coverage
+      - test
+    query: Android architectural testability unit testing test doubles dependency boundaries
+    path_patterns:
+      - "*testing*"
+      - "*testability*"
+      - "*architecture*"
+      - "*code-review*"
+
+  - id: ui_modernization
+    keywords:
+      - compose
+      - jetpack compose
+      - xml layouts
+      - ui migration
+      - view migration
+      - state management
+      - recomposition
+    query: Android incremental Jetpack Compose migration UI architecture state management
+    path_patterns:
+      - "*compose*"
+      - "*ui-architecture*"
+      - "*state-management*"
+      - "*architecture*"
+
+  - id: build_modernization
+    keywords:
+      - gradle
+      - build configuration
+      - version catalog
+      - convention plugins
+      - build performance
+      - dependency management
+    query: Android Gradle build modernization convention plugins version catalogs
+    path_patterns:
+      - "*gradle*"
+      - "*build*"
+      - "*modularization*"
+
+  - id: migration
+    keywords:
+      - legacy
+      - migration
+      - modernization
+      - deprecation
+      - incremental refactoring
+      - incremental migration
+    query: Android incremental architecture modernization preserving existing behavior
+    path_patterns:
+      - "*deprecation-and-migration*"
+      - "*architecture*"
+      - "*modularization*"
+      - "*design-patterns*"

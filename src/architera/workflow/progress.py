@@ -12,6 +12,8 @@ from rich.console import Console
 from rich.status import Status
 from rich.text import Text
 
+from architera.llm.usage import stage_context
+
 logger = logging.getLogger(__name__)
 
 stage_listener: ContextVar[Callable[[str], None] | None] = ContextVar(
@@ -144,6 +146,7 @@ def stage(name: str, *, ticket_id: str | None = None):
     logger.info(
         "stage=%s event=start", name, extra={**extra, "event": "start", "metrics": details.copy()}
     )
+    token = stage_context.set((name, details.get("ticket_id")))
     try:
         yield details
     except Exception:
@@ -155,6 +158,8 @@ def stage(name: str, *, ticket_id: str | None = None):
             extra={**extra, "event": "failed", "elapsed": elapsed},
         )
         raise
+    finally:
+        stage_context.reset(token)
     fields = " ".join(
         f'{key}="{value}"' if key == "title" else f"{key}={value}" for key, value in details.items()
     )
@@ -187,7 +192,7 @@ def _safe_title(title: str) -> str:
 
 
 def progress(node):
-    """Report only selected metrics from scoped node updates."""
+    """Report selected metrics using only the state available to each node."""
 
     @wraps(node)
     def wrapped(state):
@@ -199,8 +204,7 @@ def progress(node):
         )
         with stage(name, ticket_id=ticket_id) as fields:
             result = node(state)
-            current = result.get("current_ticket_id", state["current_ticket_id"])
-            if name == "select_ticket" and current:
+            if name == "select_ticket" and (current := result["current_ticket_id"]):
                 ticket = next(t for t in state["draft_batch"].tickets if t.id == current)
                 fields["ticket"] = _safe_id(ticket.id)
                 fields["title"] = _safe_title(ticket.title)
@@ -210,7 +214,7 @@ def progress(node):
             if name == "decompose_tickets":
                 fields["tickets"] = result["draft_batch"].ticket_count
             if name == "investigate_ticket":
-                investigation = result["investigations"][current]
+                investigation = result["investigations"][ticket_id]
                 fields.update(
                     model_calls=investigation.model_calls,
                     tool_calls=investigation.tool_calls,
@@ -227,7 +231,7 @@ def progress(node):
                 evaluation = (
                     result["batch_evaluation"]
                     if name == "evaluate_batch"
-                    else result["individual_evaluations"][current]
+                    else result["individual_evaluations"][ticket_id]
                 )
                 fields.update(
                     passed=evaluation.passed,

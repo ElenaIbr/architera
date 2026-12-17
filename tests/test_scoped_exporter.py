@@ -37,11 +37,6 @@ def export_state(state):
         warnings=[],
     )
 
-    # The node fixtures use mocked strategic components.
-    # These are not serializable Pydantic report artifacts.
-    result.pop("analysis", None)
-    result.pop("roadmap", None)
-
     return result
 
 
@@ -68,6 +63,16 @@ class TestScopedReportExporter:
         }
 
         assert all(path.is_file() for path in paths)
+
+    def test_includes_optional_strategic_reports(self, export_state, tmp_path, analysis, roadmap):
+        export_state.update(analysis=analysis, roadmap=roadmap)
+        paths = ScopedReportExporter().export(export_state, tmp_path)
+        assert {"analysis.json", "analysis.md", "roadmap.json", "roadmap.md"} <= {
+            path.name for path in paths
+        }
+        metadata = read_json(tmp_path / "run.json")
+        assert metadata["workflow"] == "scoped"
+        assert metadata["human_approval_required"] is True
 
     def test_exports_refined_tickets(self, export_state, tmp_path):
         export_state["refined_tickets"] = {"T01": make_refined()}

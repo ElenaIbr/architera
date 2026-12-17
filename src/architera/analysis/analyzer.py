@@ -9,13 +9,17 @@ if required architecture areas are missing or incorrectly represented.
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 
 from architera.analysis.catalog import (
     ArchitectureAssessmentCatalog,
     load_architecture_catalog,
 )
-from architera.context.builder import build_context_json
+from architera.context.budget import ContextBudget, fit_messages
+from architera.context.builder import (
+    StageContext,
+    build_repository_context,
+    section,
+)
 from architera.llm.factory import create_llm
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.snapshot import RepositorySnapshot
@@ -55,6 +59,7 @@ class ArchitectureAnalyzer:
         # Accept injected dependencies to support different LLM providers
         # and allow unit testing without calling a real LLM.
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
 
         # The catalog defines which architecture areas must be assessed.
         self.catalog = catalog if catalog is not None else load_architecture_catalog()
@@ -70,6 +75,7 @@ class ArchitectureAnalyzer:
         snapshot: RepositorySnapshot,
         *,
         allow_structural_summary: bool = False,
+        knowledge_context: str | None = None,
     ) -> ArchitectureAnalysis:
         """Generate a structured architecture analysis from a repository snapshot.
 
@@ -92,28 +98,16 @@ class ArchitectureAnalyzer:
             coverage validation.
         """
 
-        # Convert the scanner output into a JSON context for the LLM.
-        repository_context = build_context_json(
-            snapshot, allow_structural_summary=allow_structural_summary
+        context = StageContext(
+            repository=build_repository_context(
+                snapshot,
+                stage="analyze",
+                allow_structural_summary=allow_structural_summary,
+                budget=self.budget,
+            ),
+            required=[section("assessment_catalog", self.catalog.model_dump_json())],
         )
-
-        # Serialize the required architecture areas into JSON.
-        catalog_context = self.catalog.model_dump_json()
-
-        # Load the system instructions that describe how the LLM
-        # should perform the architecture analysis.
         system_prompt = load_prompt("architecture")
-
-        # Combine the assessment requirements and repository information.
-        # XML-like tags help the LLM distinguish the context sections.
-        base_context = (
-            "<assessment_catalog>\n"
-            f"{catalog_context}\n"
-            "</assessment_catalog>\n\n"
-            "<repository_context>\n"
-            f"{repository_context}\n"
-            "</repository_context>"
-        )
 
         # No correction feedback is needed for the initial analysis.
         correction_context = ""
@@ -123,10 +117,15 @@ class ArchitectureAnalyzer:
         for attempt in range(self.max_corrections + 1):
             # Rebuild the messages for each attempt.
             # Subsequent attempts include feedback from the previous failure.
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=base_context + correction_context),
-            ]
+            messages = fit_messages(
+                "analyze",
+                system_prompt,
+                context.variants(self.budget),
+                correction_context,
+                ArchitectureAnalysis,
+                self.budget,
+                knowledge_context=knowledge_context,
+            )
 
             try:
                 # Request the architecture analysis from the LLM.

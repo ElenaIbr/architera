@@ -17,10 +17,11 @@ You will receive:
 
 - Modernization request.
 - Repository context.
-- Architecture assessment.
-- Global modernization roadmap.
 - Resolved modernization scope.
 - Scoped modernization plan.
+
+Scoped modernization can proceed independently. Any supplied
+architecture assessment or global roadmap is advisory.
 
 The scoped modernization plan is the authoritative source
 of work for the current iteration.
@@ -68,16 +69,9 @@ ticket budget.
 
 ## Initiative traceability
 
-Every draft ticket must reference the global roadmap
-initiatives associated with its planned changes.
-
-The initiative identifiers must match the union of
-initiative identifiers belonging to the referenced
-planned changes.
-
-Do not invent initiative identifiers.
-
-Do not associate tickets with unrelated initiatives.
+Set initiative_ids to the union of the initiative IDs on the
+referenced changes. Use an empty list when no roadmap is supplied
+or the changes have no links. Never invent initiative IDs.
 
 # Ticket boundaries
 
@@ -111,8 +105,7 @@ Do not generate vague tasks such as:
 
 # Task types
 
-Classify every draft ticket using one of the following
-task types.
+Choose the task type from the scoped objective and evidence.
 
 ## Investigation
 
@@ -126,10 +119,6 @@ approach.
 
 Do not disguise unverified implementation assumptions
 as confirmed engineering decisions.
-
-Roadmap ordering and coverage are advisory. Choose the task type from
-the scoped objective and evidence. Use an empty initiative_ids list when
-the referenced changes have no global links.
 
 The investigation task type describes work that must
 be performed by the eventual ticket assignee.

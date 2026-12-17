@@ -11,6 +11,9 @@ from typing import Any
 from langchain_core.exceptions import OutputParserException
 from pydantic import ValidationError
 
+from architera.context.budget import ContextBudgetError
+from architera.llm.usage import invoke_attempt
+
 MAX_DELAY = 30.0
 TRANSIENT = {"unavailable", "rate_limit", "timeout", "network"}
 logger = logging.getLogger("architera.workflow.progress")
@@ -32,6 +35,8 @@ def classify(error: BaseException) -> ProviderFailure:
     names = set()
     details = []
     for _ in range(6):
+        if isinstance(error, ContextBudgetError):
+            return ProviderFailure("context_budget")
         if isinstance(error, ProviderFailure):
             return error
         if isinstance(error, (OutputParserException, ValidationError)):
@@ -187,7 +192,7 @@ class RetryingModel:
     def invoke(self, *args, **kwargs) -> Any:
         for attempt in range(self.retries + 1):
             try:
-                return self.client.invoke(*args, **kwargs)
+                return invoke_attempt(self.client.invoke, attempt > 0, *args, **kwargs)
             except (OutputParserException, ValidationError):
                 raise
             except Exception as error:

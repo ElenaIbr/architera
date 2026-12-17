@@ -1,0 +1,57 @@
+# External engineering knowledge sources for ArchItera.
+
+schema_version: 1
+
+sources:
+  - id: android-official
+    name: Android Agent Skills
+    repository: https://github.com/android/skills.git
+    revision: HEAD
+    license: Apache-2.0
+    platform: android
+    trust_level: official
+    enabled: true
+    include:
+      - "**/SKILL.md"
+      - "**/references/**/*.md"
+    topics:
+      - android
+      - platform_guidance
+
+  - id: android-engineering
+    name: Agent Skills for Android
+    repository: https://github.com/GuillemRoca/agent-skills-android.git
+    revision: HEAD
+    license: MIT
+    platform: android
+    trust_level: community
+    enabled: true
+    include:
+      - "skills/**/SKILL.md"
+      - "skills/**/references/**/*.md"
+    topics:
+      - architecture
+      - clean_architecture
+      - modularization
+      - dependency_injection
+      - state_management
+      - testing
+
+  - id: android-ninja
+    name: Android Ninja
+    repository: https://github.com/Drjacky/claude-android-ninja.git
+    revision: HEAD
+    license: Apache-2.0
+    platform: android
+    trust_level: community
+    enabled: true
+    include:
+      - "SKILL.md"
+      - "references/**/*.md"
+    topics:
+      - architecture
+      - modularization
+      - dependency_management
+      - legacy_modernization
+      - compose
+      - gradle

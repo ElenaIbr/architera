@@ -3,6 +3,7 @@
 from langchain.chat_models import init_chat_model
 from pydantic import SecretStr, ValidationError
 
+from architera.context.budget import ContextBudget
 from architera.llm.config import LLMSettings
 from architera.llm.resilience import RetryingModel
 
@@ -37,6 +38,13 @@ def load_settings() -> LLMSettings:
             f"Missing or invalid LLM configuration ({fields}). "
             "Set LLM_PROVIDER and LLM_MODEL in the environment or .env. "
             "Supported providers: " + ", ".join(PROVIDER_KEYS) + "."
+        ) from None
+    try:
+        ContextBudget()
+    except ValidationError as error:
+        fields = ", ".join("CONTEXT_" + str(item["loc"][0]).upper() for item in error.errors())
+        raise LLMConfigurationError(
+            f"Invalid context limits ({fields}). Check the environment or .env."
         ) from None
     resolve_api_key(settings)
     return settings

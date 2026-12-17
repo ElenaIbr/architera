@@ -14,4 +14,7 @@ def load_prompt(name: str) -> str:
     if not content:
         raise ValueError(f"Prompt is empty: {name}")
 
+    if name in {"architecture", "roadmap", "scope", "scoped_plan", "decomposition"}:
+        content += "\n\n" + load_prompt("repository_evidence")
+
     return content

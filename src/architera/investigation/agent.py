@@ -14,6 +14,7 @@ from langchain_core.messages import (
 from pydantic import ValidationError
 
 from architera.codebase.tools import CodebaseTools
+from architera.context.budget import ContextBudget, check_history, fit_messages, tool_definitions
 from architera.context.build_versions import version_context, version_errors
 from architera.investigation.collector import EvidenceCollector
 from architera.investigation.config import InvestigationConfig
@@ -40,6 +41,7 @@ class InvestigationAgent:
         validator: InvestigationValidator | None = None,
     ) -> None:
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
 
         self.config = config if config is not None else InvestigationConfig()
 
@@ -83,6 +85,7 @@ class InvestigationAgent:
 
         tools_by_name = {operation.name: operation for operation in tools}
 
+        definitions = tool_definitions(tools)
         model = self.llm.bind_tools(tools)
 
         messages: list[BaseMessage] = [
@@ -100,6 +103,7 @@ class InvestigationAgent:
         termination_reason = "model_call_limit"
 
         for _ in range(self.config.max_model_calls):
+            check_history(messages, definitions, self.budget)
             response = model.invoke(messages)
             model_calls += 1
 
@@ -250,10 +254,14 @@ class InvestigationAgent:
         correction = ""
 
         for attempt in range(self.config.max_summary_corrections + 1):
-            messages = [
-                SystemMessage(content=load_prompt("investigation_summary")),
-                HumanMessage(content=context + correction),
-            ]
+            messages = fit_messages(
+                "investigation_summary",
+                load_prompt("investigation_summary"),
+                [(context, 0)],
+                correction,
+                InvestigationAssessment,
+                self.budget,
+            )
 
             try:
                 result = model.invoke(messages)

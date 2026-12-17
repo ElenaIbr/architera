@@ -7,8 +7,10 @@ Summarize available work, including partial and blocked tickets.
 Identify which dependent tickets must wait. Review independent work separately.
 Do not repeat individual issues as new batch errors.
 
-Evaluate the relationships between tickets and the overall
-coherence of the modernization iteration.
+Review each refined ticket against its embedded draft, the user
+request, resolved scope, scoped plan and individual evaluations.
+Scoped work can stand alone. Strategic links are advisory.
+Do not penalize missing strategic context or invent initiative IDs.
 
 Do not rewrite tickets or implement changes.
 
@@ -82,7 +84,7 @@ Report unsupported cross-ticket conclusions as limitations.
 Use error for concrete blockers including fabricated facts, invalid evidence,
 unsafe changes, violated user constraints and missing technical prerequisites.
 Use warning for incomplete context and noncritical gaps, and info for optional
-improvements. Architectural preferences and roadmap ordering are advisory.
+improvements. Architectural preferences are advisory.
 Evaluate partial work on the steps supported by evidence. Do not equate
 an honest uncertainty with a defect or claim partial work is complete.
 Read-only evidence may come from investigation_files. Changes may not.

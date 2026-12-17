@@ -1,24 +1,27 @@
 """Deterministic validation of scoped modernization plans."""
 
-from architera.models.planning.plan import (
-    ScopedModernizationPlan,
-)
+from architera.models.planning.plan import ScopedModernizationPlan
 from architera.models.planning.request import ModernizationRequest
 from architera.models.planning.scope import ResolvedScope
 from architera.models.roadmap.roadmap import ModernizationRoadmap
 
 
 class PlanValidator:
-    """Validate scoped plans against modernization constraints."""
+    """Validate scoped plans against modernization constraints.
+
+    Validation is independent of the strategic modernization workflow.
+    Roadmap references are validated only against supplied strategic data.
+    """
 
     def validate(
         self,
         request: ModernizationRequest,
         scope: ResolvedScope,
-        roadmap: ModernizationRoadmap,
+        roadmap: ModernizationRoadmap | None,
         plan: ScopedModernizationPlan,
     ) -> list[str]:
         """Return deterministic plan validation errors."""
+
         errors: list[str] = []
 
         errors.extend(
@@ -37,7 +40,7 @@ class PlanValidator:
         )
 
         errors.extend(
-            self._validate_initiatives(
+            self.validate_initiatives(
                 roadmap=roadmap,
                 plan=plan,
             )
@@ -53,12 +56,14 @@ class PlanValidator:
         plan: ScopedModernizationPlan,
     ) -> list[str]:
         """Reject actionable plans for unresolved scopes."""
+
         if scope.status == "unresolved":
             return (
                 ["An unresolved scope cannot contain actionable modernization changes."]
                 if plan.changes
                 else []
             )
+
         if not plan.changes and not any(
             item.strip() for item in plan.deferred_changes + plan.risks
         ):
@@ -73,8 +78,11 @@ class PlanValidator:
         plan: ScopedModernizationPlan,
     ) -> list[str]:
         """Ensure planned changes respect resolved scope boundaries."""
+
         errors: list[str] = []
 
+        # Only components explicitly permitted for modification
+        # may appear as targets of planned changes.
         allowed_paths = set(scope.modification_paths(request.allow_supporting_changes))
 
         for change in plan.changes:
@@ -92,22 +100,33 @@ class PlanValidator:
 
         return errors
 
-    def _validate_initiatives(
-        self,
-        roadmap: ModernizationRoadmap,
+    @staticmethod
+    def validate_initiatives(
+        roadmap: ModernizationRoadmap | None,
         plan: ScopedModernizationPlan,
     ) -> list[str]:
-        """Validate optional roadmap references."""
+        """Validate references to optional strategic initiatives."""
+
         errors: list[str] = []
 
-        known_ids = {initiative.id for phase in roadmap.phases for initiative in phase.initiatives}
+        # A scoped plan does not require a global roadmap.
+        # Without a supplied roadmap, no initiative IDs are valid.
+        known_ids = (
+            {initiative.id for phase in roadmap.phases for initiative in phase.initiatives}
+            if roadmap is not None
+            else set()
+        )
 
         for change in plan.changes:
             referenced_ids = set(change.initiative_ids)
 
-            unknown_ids = referenced_ids - known_ids
+            if roadmap is None and referenced_ids:
+                errors.append(
+                    f"Change {change.id} references roadmap initiatives "
+                    "but no modernization roadmap was provided."
+                )
 
-            if unknown_ids:
+            elif unknown_ids := referenced_ids - known_ids:
                 errors.append(
                     f"Change {change.id} references unknown "
                     f"roadmap initiatives: {sorted(unknown_ids)}."
@@ -123,6 +142,7 @@ class PlanValidator:
         plan: ScopedModernizationPlan,
     ) -> list[str]:
         """Validate required plan and change descriptions."""
+
         errors: list[str] = []
 
         plan_fields = {

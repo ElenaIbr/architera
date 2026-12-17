@@ -4,9 +4,14 @@ import json
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
 
-from architera.context.builder import build_repository_context
+from architera.context.budget import ContextBudget, fit_messages
+from architera.context.builder import (
+    StageContext,
+    advisory_sections,
+    build_repository_context,
+    section,
+)
 from architera.llm.factory import create_llm
 from architera.models.analysis.architecture import ArchitectureAnalysis
 from architera.models.planning.plan import ScopedModernizationPlan
@@ -15,6 +20,7 @@ from architera.models.planning.scope import ResolvedScope
 from architera.models.roadmap.roadmap import ModernizationRoadmap
 from architera.models.snapshot import RepositorySnapshot
 from architera.models.ticket.draft_batch import DraftTicketBatch
+from architera.planning.plan_validator import PlanValidator
 from architera.prompts.loader import load_prompt
 from architera.ticket.decomposition_validator import DecompositionValidator
 
@@ -32,6 +38,7 @@ class TicketDecomposer:
             raise ValueError("Maximum corrections must be non-negative.")
 
         self.llm = llm if llm is not None else create_llm()
+        self.budget = ContextBudget()
 
         self.validator = validator if validator is not None else DecompositionValidator()
 
@@ -43,10 +50,10 @@ class TicketDecomposer:
         self,
         snapshot: RepositorySnapshot,
         request: ModernizationRequest,
-        analysis: ArchitectureAnalysis,
-        roadmap: ModernizationRoadmap,
         scope: ResolvedScope,
         plan: ScopedModernizationPlan,
+        analysis: ArchitectureAnalysis | None = None,
+        roadmap: ModernizationRoadmap | None = None,
     ) -> DraftTicketBatch:
         """Generate a validated batch of draft implementation tickets."""
         if scope.status == "unresolved":
@@ -54,6 +61,11 @@ class TicketDecomposer:
 
         if not plan.changes:
             raise ValueError("Cannot decompose an empty modernization plan.")
+
+        # Ticket corrections cannot repair invalid references in the input plan.
+        errors = PlanValidator.validate_initiatives(roadmap=roadmap, plan=plan)
+        if errors:
+            raise ValueError("Invalid scoped plan: " + "; ".join(errors))
 
         context = self._build_context(
             snapshot=snapshot,
@@ -69,10 +81,14 @@ class TicketDecomposer:
         correction_context = ""
 
         for attempt in range(self.max_corrections + 1):
-            messages = [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=context + correction_context),
-            ]
+            messages = fit_messages(
+                "decompose_tickets",
+                system_prompt,
+                context.variants(self.budget),
+                correction_context,
+                DraftTicketBatch,
+                self.budget,
+            )
 
             try:
                 result = self.structured_llm.invoke(messages)
@@ -118,33 +134,25 @@ class TicketDecomposer:
         self,
         snapshot: RepositorySnapshot,
         request: ModernizationRequest,
-        analysis: ArchitectureAnalysis,
-        roadmap: ModernizationRoadmap,
         scope: ResolvedScope,
         plan: ScopedModernizationPlan,
-    ) -> str:
+        analysis: ArchitectureAnalysis | None = None,
+        roadmap: ModernizationRoadmap | None = None,
+    ) -> StageContext:
         """Build the evidence context for ticket decomposition."""
-        repository_context = build_repository_context(snapshot)
-
-        return (
-            "<modernization_request>\n"
-            f"{request.model_dump_json()}\n"
-            "</modernization_request>\n\n"
-            "<repository_context>\n"
-            f"{json.dumps(repository_context, ensure_ascii=False)}\n"
-            "</repository_context>\n\n"
-            "<architecture_analysis>\n"
-            f"{analysis.model_dump_json()}\n"
-            "</architecture_analysis>\n\n"
-            "<modernization_roadmap>\n"
-            f"{roadmap.model_dump_json()}\n"
-            "</modernization_roadmap>\n\n"
-            "<resolved_scope>\n"
-            f"{scope.model_dump_json()}\n"
-            "</resolved_scope>\n\n"
-            "<scoped_modernization_plan>\n"
-            f"{plan.model_dump_json()}\n"
-            "</scoped_modernization_plan>"
+        return StageContext(
+            repository=build_repository_context(
+                snapshot,
+                stage="decompose_tickets",
+                paths=scope.investigation_paths(request.allow_supporting_changes),
+                budget=self.budget,
+            ),
+            required=[
+                section("modernization_request", request.model_dump_json()),
+                section("resolved_scope", scope.model_dump_json()),
+                section("scoped_modernization_plan", plan.model_dump_json()),
+            ],
+            advisory=advisory_sections(analysis, roadmap),
         )
 
     def _build_correction_context(
@@ -165,7 +173,7 @@ class TicketDecomposer:
             "Correct all reported validation errors.\n"
             "Preserve valid tickets and identifiers where possible.\n"
             "Cover every planned change.\n"
-            "Preserve initiative traceability.\n"
+            "Keep only the initiative IDs of the referenced changes.\n"
             "Respect the resolved scope boundaries.\n"
             "Preserve required implementation dependencies.\n"
             "Respect the maximum ticket budget.\n"

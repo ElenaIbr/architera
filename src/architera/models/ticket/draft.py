@@ -19,7 +19,7 @@ class DraftTicket(BaseModel):
     )
 
     initiative_ids: list[str] = Field(
-        description="Identifiers of related global roadmap initiatives.",
+        description="Initiative IDs from the referenced changes, or an empty list.",
     )
 
     title: str = Field(

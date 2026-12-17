@@ -7,6 +7,7 @@ from architera.models.planning.request import ModernizationRequest
 from architera.models.planning.scope import ResolvedScope
 from architera.models.roadmap.roadmap import ModernizationRoadmap
 from architera.models.ticket.draft_batch import DraftTicketBatch
+from architera.planning.plan_validator import PlanValidator
 from architera.ticket.questions import investigation_barrier
 
 
@@ -17,9 +18,9 @@ class DecompositionValidator:
         self,
         request: ModernizationRequest,
         scope: ResolvedScope,
-        roadmap: ModernizationRoadmap,
         plan: ScopedModernizationPlan,
         batch: DraftTicketBatch,
+        roadmap: ModernizationRoadmap | None = None,
     ) -> list[str]:
         """Return deterministic ticket decomposition errors."""
         errors: list[str] = []
@@ -37,6 +38,8 @@ class DecompositionValidator:
                 batch=batch,
             )
         )
+
+        errors.extend(PlanValidator.validate_initiatives(roadmap=roadmap, plan=plan))
 
         errors.extend(
             self._validate_initiative_references(
