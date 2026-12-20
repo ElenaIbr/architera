@@ -2,7 +2,9 @@
 
 [README](../README.md) · [Development roadmap](roadmap.md)
 
-The ArchItera v0.2.1 CLI exposes `scan` for a deterministic snapshot, `run` for scoped modernization and `resume` for checkpoint recovery. The scoped LangGraph workflow produces reviewable artifacts and never applies changes.
+ArchItera 2.0.0 is in preparation. The Android MVP exposes two independent planning workflows. `roadmap` assesses the repository and proposes a global strategy. `run` starts with a modernization request and produces scoped work for human review. Neither workflow modifies the application.
+
+`scan` creates a local snapshot without an LLM. `knowledge sync` prepares an optional Android guidance index. `resume` continues a compatible interrupted workflow.
 
 ## Repository map
 
@@ -17,9 +19,10 @@ The ArchItera v0.2.1 CLI exposes `scan` for a deterministic snapshot, `run` for 
 | [models/](../src/architera/models/) | Pydantic contracts for snapshots, generated artifacts, and validation |
 | [rules/](../src/architera/rules/) and [prompts/](../src/architera/prompts/) | Bundled YAML detection rules and catalog, Markdown system prompts |
 | [context/](../src/architera/context/) | Select and serialize repository information for model calls |
-| [llm/](../src/architera/llm/) | Runtime settings, credential selection, chat model construction |
+| [llm/](../src/architera/llm/) | Provider settings, chat model construction, transport retries and usage accounting |
+| [knowledge/](../src/architera/knowledge/) | Source synchronization, token-aware chunking, local indexing and retrieval |
 | [analysis/](../src/architera/analysis/) | Load assessment catalog and validate analysis coverage |
-| [roadmap/](../src/architera/roadmap/) | Generate the advisory roadmap and suggest an automatic focus |
+| [roadmap/](../src/architera/roadmap/) | Generate the strategic roadmap and prioritize supplied initiatives |
 | [planning/](../src/architera/planning/) | Resolve scope and validate the scoped plan |
 | [codebase/](../src/architera/codebase/) and [investigation/](../src/architera/investigation/) | Enforce read-only access and collect bounded evidence |
 | [ticket/](../src/architera/ticket/) and [evaluation/](../src/architera/evaluation/) | Generate, check, and revise ticket batches |
@@ -30,20 +33,7 @@ The ArchItera v0.2.1 CLI exposes `scan` for a deterministic snapshot, `run` for 
 
 ## From repository to model context
 
-```mermaid
-flowchart TD
-    Source[Path or URL] --> Resolve[resolve_repository]
-    Resolve --> Files[Inventory and Git metadata]
-    Files --> Detect[Languages and technology rules]
-    Detect -->|Android manifest| Android[Android scanners]
-    Detect --> Snapshot[RepositorySnapshot]
-    Android --> Snapshot
-    Snapshot --> Disk[snapshot.json or scan output]
-    Snapshot -->|run| Context[Compact JSON context]
-    Context --> Model[Structured model calls]
-    Snapshot -->|Local inventory| Validator[File reference validation]
-    Model --> Validator
-```
+Both workflows call the same scanner. The full snapshot stays local. The CLI can also select Android guidance once before graph execution. Each model stage assembles its own view of the inputs. See the [strategic and scoped execution paths](#workflow-and-state).
 
 ### Source resolution and inventory
 
@@ -101,26 +91,51 @@ Inspect `android.architecture.modules` in `snapshot.json`. Coverage counts disti
 
 | Information | Local snapshot | Model context |
 |---|---|---|
-| Repository name, schema version, warnings | Yes | Yes |
+| Repository name, schema version, warnings | Yes | Identity, warning counts and optional samples |
 | Scan timestamp | Yes | Omitted |
 | Branch, commit SHA, dirty status | When available | When available |
 | Per-file inventory, sizes, line counts, hashes | Yes | Inventory omitted. File count and language aggregates retained |
-| Technology names, categories, evidence paths | Yes | Yes |
+| Technology names, categories, evidence paths | Yes | Technologies, evidence counts and optional sample paths |
 | Android modules, plugins, dependencies, build configuration | When detected | Yes, including relevant paths and extracted values |
-| Android UI, architecture, and test metrics | When detected | Selected fields including matched file lists. Redundant evidence arrays are removed |
+| Android UI, architecture, and test metrics | When detected | Stage-specific module indicators, exact category counts and bounded examples |
 | Detailed syntax facts, owners and dependency candidates | Yes | Omitted |
 | Repository-wide structural statistics and sample locations | Derived locally | Only with `--allow-structural-summary` |
 | Raw source-file bodies | No | No |
 
-`--allow-structural-summary` permits an aggregate summary for the initial architecture assessment before the scope is known. It includes coverage, declaration and framework counts, layer hints, possible coupling, reference match counts and example paths with line numbers. It excludes symbol names, import lists and source excerpts. Derived findings can inform later stages. `--allow-source-access` separately authorizes investigation inside the resolved scope. Both default to false and `run.json` records both settings. Protect snapshots because local symbol names and paths can be confidential.
+`--allow-structural-summary` permits an aggregate summary for the strategic architecture assessment only. It includes coverage, declaration and framework counts, layer hints, possible coupling, reference match counts and example paths with line numbers. It excludes symbol names, import lists and source excerpts. Derived findings can inform the global roadmap. Scoped runs record this flag for recovery checks and never send the structural summary. `--allow-source-access` separately authorizes investigation inside the resolved scope. Both default to false and `run.json` records both settings. Protect snapshots because local symbol names and paths can be confidential.
 
-Later requests may include the focus, goal, candidate paths, analysis, roadmap, scoped artifacts and feedback. Corrections can include previous model output. With `--allow-source-access`, tool results and selected source snippets can reach the provider during investigation, refinement and individual review.
+Corrections can include previous model output. With `--allow-source-access`, tool results and selected source snippets can reach the provider during investigation, refinement and individual review.
+
+### Context budgets
+
+The full snapshot stays local for candidate discovery, validation, investigation, reports and recovery. Architecture analysis receives module relationships, indicator counts and representative paths. The roadmap uses findings, risks and essential build metadata. Scoped stages keep exact candidate and scope paths, focus planning indicators on relevant modules and use the plan for decomposition. A missing example does not establish absence or grant permission to investigate a file.
+
+Set these optional limits in the environment or local `.env`. Environment variables take precedence.
+
+| Variable | Default | Applies to |
+|---|---:|---|
+| `CONTEXT_REPOSITORY_BYTES` | 65536 | Repository JSON per request |
+| `CONTEXT_EXAMPLES` | 3 | Maximum examples per category. Zero disables samples |
+| `CONTEXT_INPUT_BYTES` | 262144 | Complete locally assembled input for each model call |
+| `CONTEXT_PLANNING_BYTES` | 98304 | Additional ceiling for scope resolution, planning and decomposition |
+
+Byte limits must be positive. ArchItera measures UTF-8 messages including prompts, feedback, tool history and available schemas or tool definitions. Provider formatting and tokenization vary, so these limits cannot guarantee a model's context window.
+
+To fit a request, ArchItera drops optional strategic advice, examples and optional structural detail as needed. It preserves user constraints, dependencies and verified evidence. If required input still exceeds a limit, the stage stops before sending that request. Use `--debug` to see stage sizes, limits, compaction levels and omission counts. Adjust limits and resume with the original permissions. Unfinished stages rebuild context using current settings. Completed stages keep their saved results.
+
+### Optional Android retrieval
+
+[Knowledge synchronization](../src/architera/knowledge/sync.py) fetches selected Markdown at specific Git revisions. The chunker checks headings and content against the embedding tokenizer's sequence limit. Local CPU embeddings and chunk metadata form a persistent NumPy index. See [setup, sources and cache settings](../README.md#optional-android-knowledge-retrieval).
+
+For a new Android run with `--with-knowledge`, the CLI opens the cached model and index after scanning. A missing or incompatible cache stops setup. The [query builder](../src/architera/knowledge/query.py) selects general architecture guidance for `roadmap`. For `run`, it ranks keyword matches from the focus and goal, selects up to two topics and defaults to architecture. The retriever filters paths and ranks normalized vectors by similarity. The [context builder](../src/architera/knowledge/context.py) interleaves topics, deduplicates by source, path and section, and bounds the serialized selection by chunk count and UTF-8 bytes.
+
+Analysis and global roadmap generation share the strategic selection. Scoped planning and ticket refinement share the scoped selection. Resolution, decomposition, investigation, evaluation and deterministic validators receive no retrieved sections. Each request first fits its repository inputs and corrections, then adds the external guidance prompt and as many complete entries as fit. It can omit all guidance. The [system instructions](../src/architera/prompts/external_knowledge.md) treat documentation as untrusted advice. Documents cannot establish repository facts, authorize tools or expand scope.
 
 ## Model integration and contracts
 
 [LLMSettings](../src/architera/llm/config.py) reads environment variables and an optional working-directory `.env`. [create_llm](../src/architera/llm/factory.py) resolves the selected provider's `SecretStr` credential and calls LangChain's `init_chat_model`. A caller may inject a `BaseChatModel` instead. The workflow shares one client across stages, using `with_structured_output` for Pydantic responses and `bind_tools` for investigation.
 
-Set both provider and model explicitly. Shell variables override the working-directory `.env`. Temperature defaults to 0.0 in the allowed range 0–1, timeout to 60 seconds, and provider retries to 2. See [configuration and live verification status](../README.md#configure-a-model-for-run).
+Set both provider and model explicitly. Shell variables override the working-directory `.env`. Temperature defaults to 0.0 in the allowed range 0–1, timeout to 60 seconds, and provider retries to 2. See [configuration and live verification status](../README.md#configure-a-model-for-run-and-roadmap).
 
 Bundled system prompts describe each task. Human messages carry labeled data sections. The prompts direct the model to treat repository data as untrusted and express uncertainty when evidence is insufficient. Pydantic enforces response structure. Cross-artifact checks enforce relationships that a single schema cannot validate.
 
@@ -144,7 +159,7 @@ The analyzer checks nonblank, unique area IDs, required catalog coverage, and ex
 - Phase IDs and initiative IDs must each be unique. Dependency references must exist and cannot point to the same initiative. Python's `TopologicalSorter` rejects cycles.
 - Coverage IDs must match the assessed area IDs exactly, including additional areas. Each entry needs a rationale. Every referenced initiative must exist, every included area must reference work, and every initiative must appear in coverage.
 
-[ScopeResolver](../src/architera/planning/resolver.py) starts candidate discovery from the requested focus, then the goal. If neither is supplied, [InitiativePrioritizer](../src/architera/roadmap/prioritizer.py) can suggest an initiative title based on coverage, dependencies, priority and effort. This fallback does not require the plan to implement that initiative.
+[ScopeResolver](../src/architera/planning/resolver.py) starts candidate discovery from the requested focus, then the goal. The independent CLI workflow supplies no roadmap. A programmatic caller supplying a roadmap can use [InitiativePrioritizer](../src/architera/roadmap/prioritizer.py) as a fallback when both fields are absent. This suggestion does not require the plan to implement that initiative.
 
 ### Scope, planning and ticket dependencies
 
@@ -154,35 +169,74 @@ The analyzer checks nonblank, unique area IDs, required catalog coverage, and ex
 
 ## Workflow and state
 
-[ScopedModernizationWorkflow](../src/architera/workflow/graph.py) compiles [nodes](../src/architera/workflow/nodes.py) and [conditional routes](../src/architera/workflow/routing.py) over an in-memory [ScopedWorkflowState](../src/architera/workflow/state.py).
+The [graph definitions](../src/architera/workflow/graph.py) use distinct [state schemas](../src/architera/workflow/state.py). The CLI handles scanning, optional retrieval, checkpoint setup and report publication around each graph. [Nodes](../src/architera/workflow/nodes.py) build stage inputs and [conditional routes](../src/architera/workflow/routing.py) decide what runs next. Dotted arrows show optional inputs or recovery.
+
+### Strategic workflow
 
 ```mermaid
 flowchart TD
-    A[Analyze and generate roadmap] --> S[Resolve scope]
-    S -->|Resolved or partially resolved| P[Plan changes]
+    Scan[Scan repository] --> Context[Assemble analysis context]
+    Scan -. Optional Android retrieval .-> Docs[Architecture guidance]
+    Docs -.-> Context
+    Context --> A[Analyze architecture]
+    A --> Check{Catalog coverage valid?}
+    Check -->|Correct within limit| A
+    Check -->|Yes| R[Assemble findings and risks]
+    Docs -.-> R
+    R --> Plan[Generate global roadmap]
+    Plan --> Validate{Coverage and dependencies valid?}
+    Validate -->|Correct within limit| Plan
+    Validate -->|Yes| Export[Export strategy for human review]
+    Check -->|Exhausted| Stop[Record failure]
+    Validate -->|Exhausted| Stop
+    Stop -. Valid checkpoint .-> Resume[Resume unfinished stage]
+```
+
+The strategic graph has two nodes, `analyze` and `generate_roadmap`. Corrections occur within a node. Each defaults to two additional attempts for supported errors. Invalid output that cannot be corrected stops the stage. There is no ticket investigation or source-access flag in this workflow.
+
+### Scoped workflow
+
+```mermaid
+flowchart TD
+    Scan[Scan repository] --> S[Resolve request and candidate paths]
+    Scan -. Optional Android retrieval .-> Docs[Focus and goal guidance]
     S -->|Unresolved| F[Finalize]
-    P -->|No actionable changes| F
-    P --> D[Decompose tickets]
-    D -->|No source permission| F
-    D -->|Authorized| Q[Select next ticket]
-    Q -->|New or reinvestigate| I[Investigate]
-    Q -->|Reuse evidence| R[Refine]
+    S -->|Usable scope| P[Assemble context and validate plan]
+    Docs -.-> P
+    P -->|No actionable work| F
+    P -->|Changes| D[Decompose and validate drafts]
+    D --> Auth{Source access authorized?}
+    Auth -->|No| F
+    Auth -->|Yes| Q{Select ticket}
+    Q -->|New or reinvestigate| I[Investigate permitted files]
+    Q -->|Reuse evidence| R[Refine and validate]
+    Docs -.-> R
     I --> R
     R --> E[Evaluate ticket]
-    E -->|Passed| Q
-    E -->|Failed| V[Schedule revision or record limitation]
-    V -->|Continue| Q
+    E -->|Pass| Q
+    E -->|Issues| V[Schedule revision or record limitation]
     Q -->|Queue empty| B[Evaluate batch]
     B -->|Batch errors| V
     B -->|No batch errors| F
-    V -->|Terminal batch decision| F
+    V -->|Continue within budget| Q
+    V -->|Stop or budget exhausted| F
+    Resume[Resume from SQLite] -. Graph already complete .-> Reports
+    F --> Reports[Export available work for review]
 ```
+
+A terminal state also routes directly to finalization from selection or evaluation. Scheduling can set aside a ticket and continue independent work. On interruption, recovery enters at the pending graph node. If the graph has finished, only export remains.
 
 ### Investigation and review
 
 - [InvestigationAgent](../src/architera/investigation/agent.py) uses read-only tools restricted by [AccessPolicy](../src/architera/codebase/policy.py) and the scanned inventory. [InvestigationConfig](../src/architera/investigation/config.py) bounds tool use and output. Missing answers remain unknown.
 - [TicketRefiner](../src/architera/ticket/refiner.py) preserves draft identity and dependencies. Implementation steps need observed evidence references. Partial work can retain supported steps under `needs_investigation`. Blocked specifications explain the blocker and omit implementation steps.
 - [Individual evaluation](../src/architera/evaluation/individual.py) checks scope, evidence, constraints and readiness before semantic review. [Batch evaluation](../src/architera/evaluation/batch_evaluator.py) checks plan coverage and cross-ticket consistency. A passing quality assessment alone cannot make an incomplete specification ready.
+
+#### Ticket status and review
+
+The draft's `task_type` describes the assignment. The specification's `status` describes readiness. An implementation ticket can be `needs_investigation` and retain evidence-backed steps with open questions. An investigation task can itself be ready to carry out. Investigation tasks and blocked specifications cannot prescribe implementation steps.
+
+A failed refinement can leave a `blocked` fallback with verified findings, evidence IDs and sanitized reasons. If a revision reuses existing evidence, an earlier specification can instead retain its grounded steps with unresolved questions. Evaluation is a separate judgment. A partial ticket can pass evaluation. The [scoped exporter](../src/architera/export/scoped_exporter.py) also marks a ticket's `review_status` as `blocked` when `blocked_by` lists unresolved prerequisites, without changing its specification.
 
 ### Correction and revision limits
 
@@ -196,24 +250,42 @@ One logical investigation call can make multiple transport attempts. The eight-c
 
 | Status | CLI exit | Meaning |
 |---|---:|---|
-| `ready_for_review` | 0 | All tickets are ready and evaluations passed. Human approval is required |
+| `ready_for_review` | 0 | All tickets are ready, evaluations passed and no tickets or revisions remain pending. Human approval is required |
 | `no_actionable_changes` | 0 | The scoped plan contains no actionable work |
 | `unresolved_scope` | 2 | Scope could not be established |
 | `source_access_required` | 2 | Drafts are available. Investigation requires explicit permission |
 | `human_review_required` | 2 | Partial results or unresolved decisions need review |
 | `revision_limit_reached` | 2 | The global revision budget was exhausted |
 
-Invalid CLI arguments can also return 2. Runtime failures generally return 1.
+These are scoped outcomes. A completed strategic roadmap exits with 0. Invalid CLI arguments can also return 2. Runtime failures generally return 1 and a caught workflow interruption returns 130.
 
 ## Reports
 
-The CLI validates provider configuration and initializes the client before repository resolution. It saves `snapshot.json` before starting the graph. After the graph returns, [ScopedReportExporter](../src/architera/export/scoped_exporter.py) writes [available reports](../README.md#generated-reports) and `run.json`. Ticket reports include `review_status` and `blocked_by`. Investigation exports omit raw evidence content. Generated descriptions can still disclose repository details.
+The CLI validates provider configuration and initializes the client before repository resolution. It saves `snapshot.json` before starting the graph. After the graph returns, [StrategicReportExporter](../src/architera/export/strategic_exporter.py) or its [scoped subclass](../src/architera/export/scoped_exporter.py) writes [available reports](../README.md#generated-reports) and `run.json`. Ticket reports include `review_status` and `blocked_by`. Investigation exports omit raw evidence content. Generated descriptions can still disclose repository details.
+
+### LLM usage and timing
+
+`roadmap` and `run` print a usage summary and save `usage.json` and `usage.md` in the run directory. The reports group activity by workflow stage and, for investigation, refinement and individual evaluation, by ticket ID. Those groups overlap. Use `overall` for the run total. Batch evaluation belongs to its stage only.
+
+- A **logical call** is one model invocation. Investigation turns, structured summaries, corrections and revisions each count when they invoke the model. Local tool execution and local embeddings consume no tracked LLM calls.
+- A **provider attempt** is one execution at the provider wrapper, including each transport retry. Receiving a model response counts as a successful attempt even when parsing or validation subsequently fails. Internal provider processing is outside this measurement.
+- `workflow_seconds` measures active graph execution across sessions, including retry waits and local work. It excludes scanning, setup, time between sessions and report export. `llm_seconds` sums invocation durations, excluding retry waits.
+
+ArchItera records reported input, output, total, cached input, cache creation and reasoning tokens where available. Cache and reasoning details are breakdowns. Do not add them to the total. If the total is absent but both input and output are available, ArchItera sums them. Missing counts appear as `null` or **unknown**. Partial totals include only observed counts. Check `reported_attempts` for each field's coverage, especially after failures. No token counts are inferred from text length.
+
+**Optional cost estimate.** Set both `LLM_INPUT_USD_PER_MILLION` and `LLM_OUTPUT_USD_PER_MILLION` in the environment or local `.env` to the applicable USD prices for your configured model. The estimate multiplies each token count by its rate, adds the results and divides by one million. It uses flat rates without separate cache discounts, tiers or fees. Missing rates or incomplete input/output coverage leave cost unknown. This estimate is independent of provider billing.
+
+ArchItera saves aggregate counters and the original rates in the private SQLite checkpoint after each attempt. Resume adds only new attempts. Export retries reuse the saved totals. Runs started before tracking mark prior usage as unknown. Failed or interrupted runs publish available counters when possible. A sudden process exit may lose an in-flight attempt or the latest timing update. Usage tracking stores operational metadata only and sends no telemetry.
 
 ### Recovery boundaries
 
 [Recovery](../src/architera/workflow/recovery.py) assigns each CLI run a unique directory and thread ID. [SQLite storage](../src/architera/workflow/checkpoint.py) uses LangGraph’s synchronous saver, a private directory lock and a JSON codec restricted to known types. It excludes exception writes, rebinds the repository root at runtime and references the original snapshot. A compatibility identifier and checksums bind state to immutable inputs. These detect mismatches but cannot authenticate a maliciously rewritten directory.
 
 `run.json` records `execution_status` separately from the final graph `status`. A caught interruption or failure records the last stage and category. After abrupt termination metadata can still say `running`. An active lock blocks a second process. Resume validates permissions, model configuration, revision and inventory, then checks the state, scope and authorized evidence against the repository. Remote recovery fetches the exact commit into a fresh temporary directory. Missing revisions or incompatible state stop recovery.
+
+The CLI accepts `strategic-1/sqlite-json-1` and `scoped-2/sqlite-json-1`. The `scoped-1/sqlite-json-1` checkpoints from 0.2.1 require the original compatible release. Repeat the original source and structural permissions with the same provider, model and temperature. A draft-only run has already finished. Start a new run to grant source access. Credentials may rotate. Timeout and retry settings can change.
+
+Knowledge-enabled runs save the exact selected text and attribution in graph state and bind the selection digest to the run. Resume requires no index, embedding model or retrieval flag. Usage totals are stored separately from replayable state. Restoring a completed stage never adds its calls again.
 
 A pending graph continues with `invoke(None)`. A finished graph with interrupted exports only regenerates reports. Files are replaced individually, with final metadata published last. Check `execution_status` before consuming reports. Both `completed` and `requires_review` are terminal. Keep the unencrypted SQLite database and sidecars private. See [resume instructions](../README.md#resume-an-interrupted-run).
 
@@ -226,7 +298,7 @@ A pending graph continues with `invoke(None)`. A finished graph with interrupted
 
 ## Testing strategy and trade-offs
 
-[Graph tests](../tests/test_scoped_workflow_integration.py) exercise the compiled workflow with mocked components. [Access tests](../tests/test_codebase_tools.py) cover read-only tools and repository boundaries. [Provider tests](../tests/test_llm.py) isolate settings and mock initialization. [Privacy tests](../tests/test_privacy.py) exercise synthetic credentials, Git and filesystem discovery, and the context boundary. Scanner, model, CLI, and exporter tests cover the remaining contracts.
+[Strategic](../tests/test_strategic_workflow.py) and [scoped](../tests/test_scoped_workflow_integration.py) tests exercise both graphs offline. [Recovery tests](../tests/test_recovery.py) cover SQLite resume and [usage tests](../tests/test_usage.py) check provider accounting. [Access tests](../tests/test_codebase_tools.py) cover read-only tools and repository boundaries. [Provider tests](../tests/test_llm.py) isolate settings and mock initialization. [Privacy tests](../tests/test_privacy.py) exercise synthetic credentials, Git and filesystem discovery, and the context boundary. Scanner, model, CLI, and exporter tests cover the remaining contracts.
 
 These tests check reproducible behavior without provider credentials. They do not measure code coverage, validate all live provider schemas, or establish that a recommendation is technically sound.
 

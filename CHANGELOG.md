@@ -2,7 +2,26 @@
 
 Notable changes to ArchItera are recorded here. Entries follow the categories in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.2.1] - Unreleased
+## [Unreleased] — 2.0.0
+
+### Added
+
+- Independent `architera roadmap` workflow for repository-wide architecture assessment and global modernization planning.
+- Optional Android knowledge retrieval using `architera knowledge sync`, local embeddings and an attributed index. Both workflows support `--with-knowledge` and preserve selected guidance for resume.
+- Stage-specific context budgets with deterministic counts and samples, complete request checks and diagnostics for oversized inputs.
+- Local usage reports with per-stage and per-ticket token counts, logical calls, provider attempts, retries, durations and optional cost estimates.
+
+### Changed
+
+- `architera run` starts with scope resolution. It no longer generates a global roadmap before planning and decomposing tickets. Scoped technical dependencies remain mandatory where required.
+- Structural summaries can be sent only during authorized strategic analysis. Scoped runs record the permission for recovery checks.
+- Scoped checkpoint compatibility changed from `scoped-1/sqlite-json-1` to `scoped-2/sqlite-json-1`. Finish interrupted 0.2.1 runs with that release. Strategic runs use `strategic-1/sqlite-json-1`.
+
+### Fixed
+
+- Blocked refinement fallbacks retain verified investigation findings, evidence references and sanitized validation reasons for review.
+
+## [0.2.1] - 2026-12-15
 
 ### Fixed
 
@@ -14,7 +33,7 @@ Notable changes to ArchItera are recorded here. Entries follow the categories in
 - Updated the checkout action in the CI quality job to v5.
 - Prepared the wheel and source distribution as 0.2.1 because PyPI rejected the previously used 0.2.0 filenames.
 
-## [0.2.0] - Unreleased
+## [0.2.0] - Not published on PyPI
 
 ### Changed
 
@@ -24,7 +43,7 @@ Notable changes to ArchItera are recorded here. Entries follow the categories in
 
 - The hidden `run-legacy` command and the single-initiative workflow, including its Python entry points, ticket and evaluation schemas, prompts, and report formats.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-13
 
 Initial MVP prepared for public release.
 

@@ -1,45 +1,246 @@
-# ArchItera
-
-**Architecture + Iteration** · Evidence-based software modernization planning with AI.
+# ArchItera — AI-assisted modernization planning for Android
 
 [![CI](https://github.com/ElenaIbr/architera/actions/workflows/ci.yml/badge.svg)](https://github.com/ElenaIbr/architera/actions/workflows/ci.yml)
 
-ArchItera uses a repository scan to produce either an architecture assessment and global roadmap or a **scoped modernization plan**. Choose a focus and goal, then authorize read-only investigation to get evidence-backed engineering tickets for human review.
+Android development has always been fast-changing. Approaches to building UI have shifted, Clean Architecture and best practices on Android have gradually taken shape, and UI and UX expectations have evolved.
 
-A list of outdated libraries rarely tells a team which change to make first. ArchItera connects proposed work to repository evidence, identifies prerequisites, and gives reviewers concrete ways to verify the change.
+But existing apps don’t always keep up. Before making changes, even with a coding agent, you often need to study the project in detail and work out a migration plan.
 
-[Architecture](https://github.com/ElenaIbr/architera/blob/main/docs/architecture.md) · [Development roadmap](https://github.com/ElenaIbr/architera/blob/main/docs/roadmap.md) · [Changelog](https://github.com/ElenaIbr/architera/blob/main/CHANGELOG.md)
+I built ArchItera to help with that preparation. It helps me understand the codebase, plan the changes and turn them into engineering tickets.
+
+Tickets can include code references, dependencies, investigation questions, and verification steps. You can review them and pass them to a coding agent.
+
+The current MVP focuses on Android. ArchItera leaves your application unchanged.
+
+[Architecture](docs/architecture.md) · [Development roadmap](docs/roadmap.md) · [Changelog](CHANGELOG.md)
 
 ## Quick Start
 
-This README describes **v0.2.1**. [Install from source](#install-from-source) to use the scoped workflow. Published releases may have different options.
+**ArchItera 2.0.0 is in preparation.** These examples use the source checkout. The currently published [PyPI package](https://pypi.org/project/architera/) is 0.2.1 and has a different command set.
+
+### Install from source
+
+Install Python 3.12 or newer, [uv](https://docs.astral.sh/uv/) and Git. Clone the development branch and install the locked dependencies.
 
 ```sh
-# From the ArchItera checkout, scan a project without an API key
+git clone --branch feature/strategic-modernization https://github.com/ElenaIbr/architera.git
+cd architera
+uv sync --locked
+uv run architera --help
+```
+
+To use the published package separately, run `uv tool install architera` or `pip install architera`. Check `architera --help` for the installed commands. The rest of this guide uses `uv run` from the checkout.
+
+### Configure your provider
+
+Choose a [provider and model](#configure-a-model-for-run-and-roadmap) with structured output and tool calling. For example, put these settings in a private, untracked `.env` in the checkout, replacing the placeholder with your own key.
+
+```dotenv
+LLM_PROVIDER=google_genai
+LLM_MODEL=gemini-3.5-flash-lite
+GOOGLE_API_KEY=replace_with_your_private_key
+```
+
+### Scan locally
+
+Replace `../my-app` with the path to your Android project. This step works without credentials or an LLM.
+
+```sh
 uv run architera scan ../my-app
-
-# After configuring a provider, generate a scoped plan and draft tickets
-uv run architera run ../my-app --focus "Checkout" --goal "Improve unit testability"
 ```
 
-The second command sends metadata to your provider. When drafts are available, it saves them and exits with code 2 (`source_access_required`). Add `--allow-source-access` only if you may send selected source snippets to that provider.
+Review `.architera/my-app-snapshot.json` before sending repository metadata to a provider.
 
-Android scans use Tree-sitter locally to collect Kotlin and Java declarations, imports, and possible dependency relationships. Detailed symbols stay in the local snapshot. To share bounded repository-wide indicators and example locations with the architecture model, opt in separately with `--allow-structural-summary`. This flag grants no access to source snippets.
+### Plan a change with source investigation
+
+Choose a focus that exists in your application. The following command sends the request, selected repository metadata and generated artifacts to your provider. Use `--allow-source-access` only if you may also send selected source excerpts from the permitted scope.
 
 ```sh
-# Share structural counts and sample paths, without authorizing source investigation
-uv run architera roadmap ../my-app --allow-structural-summary
+uv run architera run ../my-app --focus "Checkout" --goal "Improve unit testability" --allow-source-access
 ```
 
-For a published release, use `uv tool install architera` or `pip install architera`. You can also use `uvx architera scan .` or `uvx architera run .` without a checkout. Check `architera run --help` for the options in your installed version.
+Open `run.json` in the printed run directory to check the outcome and available reports. Start with `plan.md`, then review `tickets.md` alongside `evaluation.md` when available. Without source permission, a run that produces drafts stops at `draft_tickets.md` with `source_access_required` and exit code 2.
+
+For a repository-wide assessment instead, run `uv run architera roadmap ../my-app` and open `analysis.md` and `roadmap.md`. You can use either workflow independently.
+
+## Tried on a real app: Notes
+
+**[Notes 2.0 — screenshots and release](https://github.com/ElenaIbr/Notes/releases/tag/2.0.0?utm_source=chatgpt.com)**
+
+I used ArchItera to plan the modernization of my [old Android notes app](https://github.com/ElenaIbr/Notes/tree/modernization/clean-architecture). The project could no longer sync in my current Android Studio and still used XML layouts, a RecyclerView adapter, and direct SQLite access.
+
+I started with the build. Once it worked again, I asked ArchItera to plan the architecture and UI migration. Both scoped runs used Google Gemini (`gemini-3.5-flash-lite`) with local Android retrieval. Both ended with `human_review_required`.
+
+### Experiment inputs
+
+I ran these commands from the ArchItera checkout. I've replaced my local repository path with `../Notes`. Repeating them requires the [knowledge extra and a synchronized index](#optional-android-knowledge-retrieval).
+
+**Planning run 1 — Build restoration**
+
+Run `20261219T184406Z-daf03190` generated four tickets.
+
+```sh
+uv run --extra knowledge architera run ../Notes \
+  --focus "Application architecture" \
+  --goal "The project currently fails to sync in Android Studio because its Android Gradle Plugin is unsupported. Restore a working build and propose an incremental migration toward Clean Architecture, preserving existing functionality and keeping the structure appropriate for a small notes app." \
+  --with-knowledge \
+  --allow-source-access
+```
+
+**Planning run 2 — Architecture and UI migration**
+
+Run `20261219T191810Z-6abea46e` requested up to eight tickets and generated five.
+
+```sh
+uv run --extra knowledge architera run ../Notes \
+  --focus "Entire Notes application: architecture and UI" \
+  --goal "The build has been restored. Plan an incremental refactoring of the entire app into presentation, domain, and data layers, and migrate existing XML screens to Jetpack Compose. Separate note and image persistence into local data sources behind repository interfaces. Move business logic out of Activities and UI components. Preserve existing notes, image attachments, navigation, and user-visible functionality. Keep the architecture appropriate for a small app; do not introduce unnecessary modules or abstractions. Produce concrete implementation tickets covering the migration, rather than only investigation or preparation tasks." \
+  --max-tickets 8 \
+  --with-knowledge \
+  --allow-source-access
+```
+
+### What the second run produced
+
+Only the Compose setup ticket was ready for review. The batch did not pass evaluation. The report distinguishes the specification's status from the outcome of individual evaluation and from dependencies that prevent review.
+
+| Ticket | Specification | Individual evaluation | Review outcome |
+|---|---|---|---|
+| 1. Compose setup | `ready` | Passed | Ready for review |
+| 2. SQLite repository | `blocked` | Failed | Refinement omitted required constraints and exclusions |
+| 3. Domain boundaries | `needs_investigation` | Passed | Blocked by ticket 2 |
+| 4. Notes list | `needs_investigation` | Failed | Blocked by ticket 3 |
+| 5. Editor and viewer | `needs_investigation` | Failed | Blocked by tickets 3 and 4 |
+
+`needs_investigation` is an expected outcome. Ticket 3 passed individual evaluation because investigating the domain boundaries was useful work in itself. Ticket 2 was different. Its generated specification failed validation, so ArchItera kept the evidence and reported the blockers.
+
+<details>
+<summary>Evaluation observations</summary>
+
+The semantic reviewer flagged implementation steps alongside open questions in tickets 4 and 5. ArchItera's [validation rules](src/architera/ticket/refinement_validator.py) allow evidence-backed steps in a partial implementation ticket. The reviewer even suggested `in_progress`, which is outside the [supported statuses](src/architera/models/ticket/refined.py). These judgments needed human review.
+
+</details>
+
+### From planning to implementation
+
+I passed the tickets to Codex in Android Studio one at a time and ran builds and tests between stages. In my IDE session, Codex also used Google's [XML-to-Compose migration skill](https://github.com/android/skills/tree/main/jetpack-compose/migration/migrate-xml-views-to-jetpack-compose). ArchItera had separately retrieved an excerpt from that skill's XML layout reference for the second planning run. The two tools could draw on the same guidance while doing different work.
+
+The five implementation commits span both planning runs. The first restored the build. The other four cover work from the second run, with no separate commit for the domain investigation.
+
+| Phase | Change | Commit |
+|---|---|---|
+| 1 | Restore Android build with updated Gradle and AGP | [34bbaf3](https://github.com/ElenaIbr/Notes/commit/34bbaf3) |
+| 2 | Configure Jetpack Compose | [04156ab](https://github.com/ElenaIbr/Notes/commit/04156ab) |
+| 3 | Encapsulate SQLite access behind a repository | [11b8805](https://github.com/ElenaIbr/Notes/commit/11b8805) |
+| 4 | Migrate notes list to Jetpack Compose | [6a16ee2](https://github.com/ElenaIbr/Notes/commit/6a16ee2) |
+| 5 | Migrate the editor to Compose and retain the XML image viewer | [840ee21](https://github.com/ElenaIbr/Notes/commit/840ee21) |
+
+The list and editor now use Compose, Material 3 and ViewModels. SQLite remains behind a repository. The editor displays an image preview, but opening it still launches [the existing XML-based viewer](https://github.com/ElenaIbr/Notes/blob/840ee21/app/src/main/java/com/example/notes/ui/ImageActivity.kt#L21). Ticket 5 below preserves the original, broader proposal.
+
+### Additional changes I requested
+
+After those migration phases, I requested further [UI refinements](https://github.com/ElenaIbr/Notes/commit/272fb4b), [Coil thumbnails in note cards](https://github.com/ElenaIbr/Notes/commit/86869aa) and [autosave when the editor pauses](https://github.com/ElenaIbr/Notes/commit/0b68264). [Spotless formatting](https://github.com/ElenaIbr/Notes/commit/4ceb1c1) and [Android 16 compatibility work](https://github.com/ElenaIbr/Notes/commit/98b134f) also came later. These were follow-up changes outside the original generated migration tickets.
+
+### Original ticket excerpts
+
+Expand the five excerpts from the second run to compare the proposed work with the implementation. Status labels here refer to the specification. The full reports also include scope, evidence references, constraints, risks and findings.
+
+<details>
+<summary><strong>Ticket 1 — Configure Jetpack Compose and Build Toolchain</strong></summary>
+
+**Status:** `ready`
+
+**Description**
+
+Configure Jetpack Compose and build toolchain in the module-level build file to establish the foundation for migrating existing XML layouts and UI components to Jetpack Compose.
+
+**Acceptance criteria**
+
+- app/build.gradle includes compose = true within the buildFeatures block.
+- app/build.gradle includes Jetpack Compose BOM and UI toolkit dependencies.
+
+</details>
+
+<details>
+<summary><strong>Ticket 2 — Encapsulate Local Database Access in Data Layer Repositories</strong></summary>
+
+**Status:** `blocked`
+
+**Description**
+
+Refactor SQLite helper, manager classes, and data definitions into dedicated data sources and repository implementations.
+
+**Acceptance criteria**
+
+None.
+
+**Reported blockers**
+
+- Ticket refinement failed validation. Review the draft and source evidence.
+- Specification omits required constraints.
+- Specification omits required exclusions.
+
+</details>
+
+<details>
+<summary><strong>Ticket 3 — Implement Domain Models and Use Cases</strong></summary>
+
+**Status:** `needs_investigation`
+
+**Description**
+
+Investigate and define the domain model boundaries and determine whether lightweight use cases or simple validation rules should be extracted from activities for note management.
+
+**Acceptance criteria**
+
+- The scope of domain model refactoring and validation requirements is thoroughly researched and documented.
+- Open questions regarding validation rules and lightweight use cases are answered.
+
+</details>
+
+<details>
+<summary><strong>Ticket 4 — Migrate MainActivity to Jetpack Compose Presentation Layer</strong></summary>
+
+**Status:** `needs_investigation`
+
+**Description**
+
+Migrate MainActivity from XML layouts, RecyclerView, and NoteListAdapter to a modern Jetpack Compose presentation layer driven by a ViewModel, supported by adding Compose dependencies to build.gradle.
+
+**Acceptance criteria**
+
+- Open questions regarding ViewModel state integration and Compose dependencies are fully addressed.
+- Verify that the application builds successfully with Jetpack Compose enabled.
+
+**Testing requirements**
+
+- Verify that existing instrumented and unit tests build and pass successfully.
+
+</details>
+
+<details>
+<summary><strong>Ticket 5 — Migrate NoteActivity and ImageActivity to Jetpack Compose Screens</strong></summary>
+
+**Status:** `needs_investigation`
+
+**Description**
+
+Refactor NoteActivity and ImageActivity into Jetpack Compose screens supported by ViewModels, separating UI from persistence and migrating XML-based layouts and workflows into declarative Compose UI.
+
+**Acceptance criteria**
+
+- Full source investigation of NoteActivity, ImageActivity, IntentConstants, and AndroidManifest is completed
+- All open questions regarding image attachments and intent extras are resolved
+
+</details>
 
 ## Key features
 
 - **Repository snapshots** — Scan local directories and remote Git repositories without an API key.
 - **Structural source analysis** — Extract Kotlin and Java declarations, imports, architectural components, and potential dependency relationships using Tree-sitter.
 - **Architecture assessment** — Evaluate 20 architecture areas using deterministic repository evidence and structured LLM output.
-- **Scoped modernization planning** — Generate incremental modernization roadmaps tailored to user-defined goals and constraints.
-- **Agentic source investigation** — Investigate relevant source code within explicitly authorized boundaries.
+- **Scoped modernization planning** — Generate a focused plan of dependency-ordered changes from a request.
+- **Read-only investigation** — Collect evidence from permitted source files with explicit authorization.
 - **Evidence-grounded engineering tickets** — Generate implementation steps, acceptance criteria, testing requirements, and supporting evidence.
 - **Evaluation-driven refinement** — Combine deterministic validation, semantic evaluation, and bounded revision cycles.
 - **Persistent workflow recovery** — Save workflow checkpoints locally and resume interrupted runs without restarting completed stages.
@@ -49,22 +250,50 @@ For a published release, use `uv tool install architera` or `pip install archite
 
 ## Architecture
 
+Both commands scan first and assemble context separately for each model call. Dotted arrows show optional guidance. SQLite checkpoints let an interrupted run continue from the last saved boundary. See [workflow details](docs/architecture.md#workflow-and-state) and [recovery instructions](#resume-an-interrupted-run).
+
+### Strategic workflow — `roadmap`
+
 ```mermaid
 flowchart TD
-    Repo[Local directory or Git URL] --> Scan[Deterministic scan]
-    Scan --> Snapshot[JSON snapshot]
-    Snapshot -->|roadmap| Analysis[Architecture assessment]
-    Analysis --> Roadmap[Advisory roadmap]
-    Roadmap --> Reports
-    Snapshot -->|run| Scope[Resolve scope and plan changes]
-    Scope -->|Actionable changes| Draft[Draft tickets]
-    Scope -->|Unresolved or no work| Reports[Available reports]
-    Draft -->|No source permission| Reports
-    Draft -->|Source access enabled| Ticket[Investigate and refine each ticket]
-    Ticket --> Review[Individual and batch evaluation]
-    Review -->|Targeted revision within budget| Ticket
-    Review -->|Final or partial results| Reports
+    S[Scan repository] --> A[Assemble context and assess]
+    S -. Android retrieval .-> K[General guidance]
+    K -.-> A
+    A --> C{Coverage valid?}
+    C -->|Correct within limit| A
+    C -->|Yes| R[Build and validate roadmap]
+    K -.-> R
+    R -->|Bounded correction| R
+    R -->|Valid| E[Export strategy for review]
+    C -->|Exhausted| F[Stop and retain checkpoint]
+    R -->|Exhausted| F
+    F -. If recoverable .-> Resume[Resume unfinished stage]
 ```
+
+### Scoped workflow — `run`
+
+```mermaid
+flowchart TD
+    S[Scan repository] --> Q[Resolve scope from request]
+    S -. Android retrieval .-> K[Topic guidance]
+    K -.-> P[Assemble context and validate plan]
+    Q -->|Usable scope| P
+    Q -->|Unresolved| E[Export available reports]
+    P -->|No work| E
+    P -->|Changes| D[Create and validate drafts]
+    D --> A{Source access?}
+    A -->|No| E
+    A -->|Yes| I[Investigate permitted files]
+    I --> R[Refine and validate ticket]
+    K -.-> R
+    R --> V[Evaluate tickets then batch]
+    V -->|Next ticket or reinvestigate| I
+    V -->|Revise within budget| R
+    V -->|Ready or review needed| E
+    Resume[Resume from SQLite] -. If only export remains .-> E
+```
+
+Revisions share a bounded budget. When further work needs a decision, the reports preserve partial results for human review.
 
 ## AI engineering design
 
@@ -76,35 +305,34 @@ flowchart TD
 | Bound retries and revisions | LangGraph routes targeted feedback to refinement or reinvestigation. Tickets share a default budget of two revisions. Independent work can continue after a ticket needs review. |
 | Combine deterministic and semantic evaluation | Python checks required content and existing file paths. A model reviews ticket quality. A favorable model review cannot override a blocking validation error. |
 | Keep providers interchangeable | A shared LangChain chat model interface lets each stage request structured output independently of the configured provider. |
-| Keep humans in control | A passing batch is marked `ready_for_review`. Engineers decide whether to accept the plan and implement the changes. |
+| Keep humans in control | A batch reaches `ready_for_review` when all tickets are ready, evaluations pass and no tickets or revisions remain pending. Engineers decide what to implement. |
 | Persist workflow state | SQLite-backed LangGraph checkpoints allow interrupted runs to resume from saved graph boundaries. |
 | Handle provider failures | Transient LLM errors trigger bounded retries with backoff. Exhausted retries produce actionable recovery instructions. |
 
-**Stack** — Python 3.12+, Typer, Rich, Pydantic,
-Pydantic Settings, LangChain, LangGraph, SQLite,
-PyYAML, Pygments, Tree-sitter, and Git.
+## Stack
 
-Development uses uv, pytest, and Ruff.
+| Component | Technology |
+|---|---|
+| CLI | Python 3.12+, Typer, Rich |
+| Structured model responses and configuration | Pydantic, Pydantic Settings |
+| LLM integration | LangChain; Google Gemini, OpenAI, Anthropic |
+| Workflow orchestration | LangGraph |
+| Kotlin and Java source analysis | Tree-sitter |
+| Optional Android retrieval | Sentence Transformers, local NumPy index |
+| Checkpoints and recovery | SQLite |
+| Development tools | uv, pytest, Ruff |
 
-## Install from source
+## Prompting
 
-For contributors and anyone who prefers to run ArchItera from source, install Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and Git. Clone the repository, install the locked dependencies, and try a local scan.
+The [system prompts](src/architera/prompts/) separate architecture assessment, roadmap generation and scoped work. Structured artifacts use Pydantic schemas. Investigation uses tool calls followed by a structured summary. Corrections can include the previous response and validation feedback.
 
-```sh
-git clone https://github.com/ElenaIbr/architera.git
-cd architera
-uv sync --locked
-uv run architera --help
-uv run architera scan .
-```
-
-The last command scans the current directory and writes `.architera/<repository-name>-snapshot.json`. Git is required for remote clones and Git-aware discovery. Local directories also support filesystem scanning.
+Optional Android guidance goes to architecture analysis and roadmap generation or to scoped planning and ticket refinement. It cannot grant access or establish repository facts. See [context budgets](docs/architecture.md#context-budgets) and [ticket status and review](docs/architecture.md#ticket-status-and-review).
 
 ## Configure a model for `run` and `roadmap`
 
 **Bring your own key (BYOK).** The CLI runs locally and uses your API credentials to contact the selected LLM provider directly. ArchItera operates no hosted backend and does not manage your credentials.
 
-Both `run` and `resume` require an explicit provider, model and matching API key. Help and `scan` need none. The CLI checks configuration before cloning or scanning. Keys never select a provider. Environment variables override the working directory’s private [`.env`](.env.example). Use a trusted directory and keep credentials out of Git.
+`roadmap`, `run` and `resume` require an explicit provider, model and matching API key. Help, `scan` and `knowledge sync` need no LLM credentials. The CLI checks configuration before cloning or scanning. Keys never select a provider. Environment variables override the working directory’s private [`.env`](.env.example). Use a trusted directory and keep credentials out of Git.
 
 For example, set these in your shell with the matching key supplied by your secret manager. Change `LLM_MODEL` to select another model without editing code.
 
@@ -113,7 +341,7 @@ export LLM_PROVIDER=openai
 export LLM_MODEL=gpt-4.1-mini
 ```
 
-Alternatively, use a local `.env`. Model names here and in the table are examples. Only the numeric settings have defaults.
+Alternatively, use a local `.env`. Model names here and in the table are examples. The temperature, timeout and retry count shown below are defaults.
 
 ```dotenv
 LLM_PROVIDER=google_genai
@@ -130,34 +358,22 @@ LLM_MAX_RETRIES=2
 | OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-4.1-mini` | Offline tests with mocked provider initialization |
 | Anthropic | `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` | Offline tests with mocked provider initialization |
 
-Live Gemini verification refers to the v0.1.0 package. Scoped investigation also requires a model that supports tool calling.
+Gemini was verified with the v0.1.0 package. The [Notes experiment](#experiment-inputs) used a later development checkout with `gemini-3.5-flash-lite`. Scoped investigation also requires a model that supports tool calling.
 
 When switching providers, also set `LLM_MODEL` to a compatible model that supports structured output. Only the selected provider needs a key. The timeout is in seconds. Provider retries are separate from workflow corrections. Model calls may incur charges.
 
-### Context budgets
-
-The full snapshot stays local for candidate discovery, validation, investigation, reports and recovery. Architecture analysis receives module relationships, indicator counts and representative paths. The roadmap uses findings, risks and essential build metadata. Scoped stages keep exact candidate and scope paths, focus planning indicators on relevant modules and use the plan for decomposition. A missing example does not establish absence or grant permission to investigate a file.
-
-Set these optional limits in the environment or local `.env`. Environment variables take precedence.
-
-| Variable | Default | Applies to |
-|---|---:|---|
-| `CONTEXT_REPOSITORY_BYTES` | 65536 | Repository JSON per request |
-| `CONTEXT_EXAMPLES` | 3 | Maximum examples per category. Zero disables samples |
-| `CONTEXT_INPUT_BYTES` | 262144 | Complete locally assembled input for each model call |
-| `CONTEXT_PLANNING_BYTES` | 98304 | Additional ceiling for scope resolution, planning and decomposition |
-
-Byte limits must be positive. ArchItera measures UTF-8 messages including prompts, feedback, tool history and available schemas or tool definitions. Provider formatting and tokenization vary, so these limits cannot guarantee a model's context window.
-
-To fit a request, ArchItera drops optional strategic advice, examples and optional structural detail as needed. It preserves user constraints, dependencies and verified evidence. If required input still exceeds a limit, the stage stops before sending that request. Use `--debug` to see stage sizes, limits, compaction levels and omission counts. Adjust limits and resume with the original permissions. Unfinished stages rebuild context using current settings. Completed stages keep their saved results.
-
 ## Optional Android knowledge retrieval
 
-From this checkout, install the `knowledge` extra and build the local index. The first sync fetches the configured Git sources and may download the embedding model. Rebuild from cached documents with `--from-cache` to skip fetching the Git sources.
+From this checkout, install the `knowledge` extra and build the local index. The first sync fetches the configured Git sources and may download the embedding model.
 
 ```sh
 uv sync --locked --extra knowledge
 uv run --extra knowledge architera knowledge sync
+```
+
+To rebuild later from cached documents without fetching the Git sources again, use the cache option.
+
+```sh
 uv run --extra knowledge architera knowledge sync --from-cache
 ```
 
@@ -168,7 +384,15 @@ uv run --extra knowledge architera roadmap ../my-app --with-knowledge
 uv run --extra knowledge architera run ../my-app --focus "Checkout" --goal "Migrate to Jetpack Compose" --with-knowledge
 ```
 
-The [source catalog](src/architera/rules/knowledge_sources.yaml) selects Markdown from [Android Agent Skills](https://github.com/android/skills) (official), [Agent Skills for Android](https://github.com/GuillemRoca/agent-skills-android) and [Android Ninja](https://github.com/Drjacky/claude-android-ninja) (community). Documents and the NumPy index live in `~/.cache/architera/knowledge` by default. Override this with `KNOWLEDGE_CACHE_DIR`. Sentence Transformers runs `sentence-transformers/multi-qa-MiniLM-L6-cos-v1` locally on CPU using its own model cache. Modernization commands require an existing index and cached model when retrieval is enabled for Android. They never sync or rebuild automatically.
+The [source catalog](src/architera/rules/knowledge_sources.yaml) selects Markdown from three repositories.
+
+| Source | Maintainer category |
+|---|---|
+| [Android Agent Skills](https://github.com/android/skills) | Official |
+| [Agent Skills for Android](https://github.com/GuillemRoca/agent-skills-android) | Community |
+| [Android Ninja](https://github.com/Drjacky/claude-android-ninja) | Community |
+
+Documents and the NumPy index live in `~/.cache/architera/knowledge` by default. Override this with `KNOWLEDGE_CACHE_DIR`. Sentence Transformers runs `sentence-transformers/multi-qa-MiniLM-L6-cos-v1` locally on CPU using its own model cache. Modernization commands require an existing index and cached model when retrieval is enabled for Android. They never sync or rebuild automatically.
 
 - `roadmap` uses general architecture guidance for analysis and roadmap generation. `run` matches the focus and goal to up to two technical topics for planning and ticket refinement. Unmatched requests use architecture guidance. Source investigation still requires `--allow-source-access`.
 - Retrieval runs once for detected Android projects. Keyword selection, path filters and section deduplication can miss relevant guidance. The cache reflects the last sync. Similarity does not establish applicability.
@@ -177,11 +401,12 @@ The [source catalog](src/architera/rules/knowledge_sources.yaml) selects Markdow
 
 ## Use the CLI
 
-These examples use the source checkout. With the installed package, replace `uv run architera` with `architera`. Replace the example paths and repository names with repositories you have permission to analyze.
+These examples use the source checkout. Replace the example paths and repository names with repositories you have permission to analyze.
 
 ```sh
-# Local snapshot or complete modernization plan
+# Local snapshot, global strategy or scoped plan
 uv run architera scan ../my-app -o ./reports
+uv run architera roadmap ../my-app --allow-structural-summary -o ./reports
 uv run architera run ../my-app --focus "Checkout" --max-revisions 2 --allow-source-access
 
 # Temporary shallow clones over HTTPS or SSH
@@ -189,7 +414,7 @@ uv run architera scan https://github.com/OWNER/REPO.git
 uv run architera run ssh://git@github.com/OWNER/REPO.git --output ./reports
 ```
 
-Both commands accept `-o` or `--output` and default to `.architera`. For `run`, `--max-revisions 0` keeps the initial evaluation and disables ticket revisions. The default is two revisions across up to five tickets. Use `--max-tickets` to change the ticket limit and `--no-supporting-changes` to restrict proposed changes to the primary scope. Use `--debug` for sanitized diagnostics.
+All three commands accept `-o` or `--output` and default to `.architera`. For `run`, `--max-revisions 0` keeps the initial evaluation and disables ticket revisions. The configurable defaults are five tickets and two revisions shared by the batch. Use `--max-tickets` to change the ticket limit and `--no-supporting-changes` to restrict proposed changes to the primary scope. Use `--debug` for sanitized diagnostics.
 
 ### Example workflow output
 
@@ -208,14 +433,19 @@ Warnings: 0
 
 ### Resume an interrupted run
 
-`run` creates a private directory with `run.json`, `snapshot.json` and a LangGraph `checkpoint.sqlite`. On failure, use the printed command if a checkpoint is available. After a process crash, pass the run directory directly. Repeat exactly the permissions granted on the original command.
+Both `run` and `roadmap` create a private directory with `run.json`, `snapshot.json` and a LangGraph `checkpoint.sqlite`. On failure, use the printed command if a checkpoint is available. After a process crash, pass the run directory directly. Replace the sample paths below with the actual directory. From a source checkout, prefix the printed command with `uv run`.
 
 ```sh
-architera resume .architera/Messenger/20261215T102030Z-a1b2c3d4
-architera resume /private/reports/Messenger/20261215T102030Z-e5f60718 --allow-source-access --allow-structural-summary
+# Strategic run that authorized structural summaries
+uv run architera resume .architera/my-app/20261220T102030Z-a1b2c3d4 --allow-structural-summary
+
+# Scoped run that authorized source investigation
+uv run architera resume ./reports/my-app/20261220T112030Z-e5f60718 --allow-source-access
 ```
 
-Keep the original provider, model and temperature. API keys may rotate. ArchItera checks the local revision and scanned file hashes or fetches the original remote commit. Completed and manual-review outcomes are final. Use a new run to change the request or permissions.
+Repeat `--allow-source-access` and `--allow-structural-summary` only where originally granted. Omit `--with-knowledge` because the checkpoint holds the original selection. Keep the original provider, model and temperature. API keys may rotate. ArchItera checks the local revision and scanned file hashes or fetches the original remote commit. Completed and manual-review outcomes are final. Use a new run to change the request or permissions.
+
+A draft-only `source_access_required` result is terminal. Start a new authorized run to investigate. Checkpoints created by 0.2.1 require that compatible release. See [recovery boundaries](docs/architecture.md#recovery-boundaries).
 
 Transient failures get up to two additional attempts by default. Set `LLM_MAX_RETRIES=0` to disable them. Recovery continues at a graph boundary. A request interrupted before its stage was saved can run again and incur another charge.
 
@@ -236,24 +466,13 @@ Each `roadmap` or `run` creates `<output>/<repository-name>/<UTC-timestamp>-<8-h
 
 Ticket counts describe generation during this run. Implementation progress remains with your team. See [workflow outcomes](docs/architecture.md#workflow-outcomes) for partial results and exit codes.
 
-### LLM usage and timing
-
-`roadmap` and `run` print a usage summary and save `usage.json` and `usage.md` in the run directory. The reports group activity by workflow stage and, for investigation, refinement and individual evaluation, by ticket ID. Those groups overlap. Use `overall` for the run total. Batch evaluation belongs to its stage only.
-
-- A **logical call** is one model invocation. Investigation turns, structured summaries, corrections and revisions each count when they invoke the model. Local tool execution and local embeddings consume no tracked LLM calls.
-- A **provider attempt** is one execution at the provider wrapper, including each transport retry. Receiving a model response counts as a successful attempt even when parsing or validation subsequently fails. Internal provider processing is outside this measurement.
-- `workflow_seconds` measures active graph execution across sessions, including retry waits and local work. It excludes scanning, setup, time between sessions and report export. `llm_seconds` sums invocation durations, excluding retry waits.
-
-ArchItera records reported input, output, total, cached input, cache creation and reasoning tokens where available. Cache and reasoning details are breakdowns. Do not add them to the total. If the total is absent but both input and output are available, ArchItera sums them. Missing counts appear as `null` or **unknown**. Partial totals include only observed counts. Check `reported_attempts` for each field's coverage, especially after failures. No token counts are inferred from text length.
-
-**Optional cost estimate.** Set both `LLM_INPUT_USD_PER_MILLION` and `LLM_OUTPUT_USD_PER_MILLION` in the environment or local `.env` to the applicable USD prices for your configured model. The estimate multiplies each token count by its rate, adds the results and divides by one million. It uses flat rates without separate cache discounts, tiers or fees. Missing rates or incomplete input/output coverage leave cost unknown. This estimate is independent of provider billing.
-
-ArchItera saves aggregate counters and the original rates in the private SQLite checkpoint after each attempt. Resume adds only new attempts. Export retries reuse the saved totals. Runs started before tracking mark prior usage as unknown. Failed or interrupted runs publish available counters when possible. A sudden process exit may lose an in-flight attempt or the latest timing update. Usage tracking stores operational metadata only and sends no telemetry.
+The CLI also prints a usage summary. See [LLM usage and timing](docs/architecture.md#llm-usage-and-timing) for partial token counts, optional pricing, retries and resume accounting.
 
 ## Security and privacy
 
 - `scan` uses no LLM. `roadmap` and `run` send repository name, schema version, file count, language aggregates, technology evidence paths, warnings, and available Git metadata to the provider. Android context can include module and source paths, dependencies, configuration, and UI, architecture, and test indicators. Later calls include generated artifacts and feedback.
-- The initial context omits raw source files and inventory hashes. Structural summaries can reveal framework use, paths and line numbers across the repository during architecture assessment. The independent scoped workflow records the permission for resume checks but does not send this summary. Neither permission implies the other. With `--allow-source-access`, selected snippets can be sent during investigation, refinement and review. Filename exclusions cover common credential and signing files, but sensitive information can still appear in paths, extracted metadata, and reports. Review your provider's data policy before analyzing private code. Protect reports and debug output.
+- Android scans use Tree-sitter locally. Initial context omits raw source files and inventory hashes. Only `roadmap --allow-structural-summary` may send repository-wide structural statistics and sample locations. Scoped runs record that permission for recovery checks.
+- Separately, `run --allow-source-access` permits selected source snippets during investigation, refinement and individual review. Neither flag grants the other permission. Filename exclusions cover common credential and signing files, but paths, metadata and reports can still contain sensitive information. Review your provider's data policy and protect reports and debug output.
 - Use Git credential helpers or SSH keys. Embedded HTTPS credentials, SSH passwords, URL queries, and fragments are rejected.
 - Treat the entire run directory as confidential. SQLite and its sidecars are **unencrypted** and may hold source excerpts, tool evidence and model output. Metadata includes the local path or remote URL and your request. Resume only trusted runs. Keep custom output outside the analyzed tree, exclude it from Git and shared storage, and remove the whole directory when no longer needed. This repository ignores `.architera/`.
 
@@ -271,7 +490,7 @@ uv run ruff format --check .
 uv run pytest -q
 ```
 
-The suite runs offline without API credentials. Tests exercise the compiled scoped workflow with mocked models. They cannot establish the accuracy of live recommendations.
+The suite runs offline without API credentials. Tests exercise both compiled workflows with mocked models. They cannot establish the accuracy of live recommendations.
 
 ## License
 
