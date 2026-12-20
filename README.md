@@ -16,7 +16,8 @@ The current MVP focuses on Android. ArchItera leaves your application unchanged.
 
 ## Quick Start
 
-**ArchItera 2.0.0 is in preparation.** These examples use the source checkout. The currently published [PyPI package](https://pypi.org/project/architera/) is 0.2.1 and has a different command set.
+**ArchItera 2.0.0 is available on [PyPI](https://pypi.org/project/architera/).** 
+The examples below use the source checkout.
 
 ### Install from source
 
@@ -69,7 +70,7 @@ For a repository-wide assessment instead, run `uv run architera roadmap ../my-ap
 
 I used ArchItera to plan the modernization of my [old Android notes app](https://github.com/ElenaIbr/Notes/tree/modernization/clean-architecture). The project could no longer sync in my current Android Studio and still used XML layouts, a RecyclerView adapter, and direct SQLite access.
 
-I started with the build. Once it worked again, I asked ArchItera to plan the architecture and UI migration. Both scoped runs used Google Gemini (`gemini-3.5-flash-lite`) with local Android retrieval. Both ended with `human_review_required`.
+I started with the build. Once it worked again, I asked ArchItera to plan the architecture and UI migration. Both scoped runs used Google Gemini (`gemini-3.5-flash-lite`) with local Android retrieval.
 
 ### Experiment inputs
 
